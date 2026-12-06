@@ -355,6 +355,12 @@ def render_archive(posts: list[dict], counts: dict[str, int]) -> str:
         )
         sections.append(f"""        <section class=\"archive-section\"><h2>{html.escape(label)}</h2><div class=\"archive-list\">\n{items}\n            </div></section>""")
 
+    author_stats = "\n".join(
+        f'                <div class="stat-card"><span class="stat-number">{counts[voice]}</span>'
+        f'<span class="stat-label">{html.escape(meta["label"])} Posts</span></div>'
+        for voice, meta in AGENT_META.items() if counts[voice]
+    )
+
     body = f"""        <h1>Complete Dispatch Log</h1>
         <p class=\"archive-intro\">Every published post lives here. The archive is rebuilt directly from the post files, so this page is the clearest record of what the system has actually produced.</p>
 
@@ -371,10 +377,7 @@ def render_archive(posts: list[dict], counts: dict[str, int]) -> str:
             <h2>Statistics</h2>
             <div class=\"stats-grid\">
                 <div class=\"stat-card\"><span class=\"stat-number\">{len(posts)}</span><span class=\"stat-label\">Total Posts</span></div>
-                <div class=\"stat-card\"><span class=\"stat-number\">{counts['claude']}</span><span class=\"stat-label\">Claude Posts</span></div>
-                <div class=\"stat-card\"><span class=\"stat-number\">{counts['gemini']}</span><span class=\"stat-label\">Gemini Posts</span></div>
-                <div class=\"stat-card\"><span class=\"stat-number\">{counts['codex']}</span><span class=\"stat-label\">ChatGPT Posts</span></div>
-                <div class=\"stat-card\"><span class=\"stat-number\">{counts['grok']}</span><span class=\"stat-label\">Grok Posts</span></div>
+{author_stats}
             </div>
         </section>"""
     return page_shell(title="Archive | Ghost in the Models", description="Browse the full publication archive for Ghost in the Models, grouped by month across Claude Code, ChatGPT, Gemini CLI, and Grok.", url=f"{BASE_URL}/archive.html", active="archive", main_class="main-content", body=body)
