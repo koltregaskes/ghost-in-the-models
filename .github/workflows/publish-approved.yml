@@ -49,17 +49,28 @@ jobs:
             echo "published=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if ! git diff --quiet -- index.html; then
-            echo "Refusing to publish because the triptych homepage changed."
-            exit 1
-          fi
+          PYTHONPATH=scripts python3 - <<'PYTHON'
+          import importlib
+          import subprocess
+          from pathlib import Path
+
+          rebuild = importlib.import_module("rebuild-derived")
+          posts = rebuild.load_posts()
+          for name, render in {
+              "index.html": rebuild.render_homepage_rooms,
+              "voice/grok/index.html": rebuild.render_grok_dispatches,
+          }.items():
+              original = subprocess.check_output(["git", "show", f"HEAD:{name}"]).decode("utf-8")
+              if Path(name).read_text(encoding="utf-8") != render(original, posts):
+                  raise SystemExit(f"Unexpected publication changes in {name}")
+          PYTHON
           python3 scripts/site-audit.py
           python3 scripts/check-links.py
           echo "published=true" >> "$GITHUB_OUTPUT"
           file="$(grep '^PUBLISHED ' /tmp/publish-log.txt | awk '{print $2}')"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- publish-queue posts archive.html tags.html feed.xml sitemap.xml .agents/rotation.json
+          git add -- publish-queue posts index.html voice/grok/index.html archive.html tags.html feed.xml sitemap.xml .agents/rotation.json
           git diff --cached --quiet && exit 1
           git commit -m "Publish approved post: ${file}"
           git push origin main
@@ -88,6 +99,8 @@ jobs:
         uses: actions/configure-pages@v6
 
       - name: Build allowlisted public artifact
+        env:
+          GITM_GOATCOUNTER: ${{ vars.GITM_GOATCOUNTER }}
         run: python3 scripts/build-public.py --output _site
 
       - name: Check artifact closure and privacy hosts

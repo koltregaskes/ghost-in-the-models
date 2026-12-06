@@ -47,6 +47,16 @@ def main() -> int:
         raise SystemExit("Live index.html no longer contains the protected four-voice homepage.")
     if not publisher.load_rebuild_derived().homepage_is_protected(live_index):
         raise SystemExit("Publisher could not load the homepage guard.")
+    posts = rebuild_derived.load_posts()
+    room = (ROOT / "voice/grok/index.html").read_text(encoding="utf-8")
+    # Exercise the first publication with metadata only.
+    grok = dict(posts[0], author="grok", filename="2026-12-06-grok.html", title="Example & archive")
+    published = [grok, *posts]
+    assert 'data-voice="grok" hidden' in rebuild_derived.render_homepage_rooms(live_index, posts)
+    home = rebuild_derived.render_homepage_rooms(live_index, published)
+    assert 'data-rooms="4"' in home and 'data-voice="grok" hidden' not in home
+    assert 'href="posts/2026-12-06-grok.html">Example &amp; archive</a>' in home
+    assert 'href="../../posts/2026-12-06-grok.html"' in rebuild_derived.render_grok_dispatches(room, published)
     # Longer name first in the pattern, so both the old byline and the current one resolve.
     assert publisher.pub.infer_author_from_post_html("Written by Grok Bot for Ghost") == "grok"
     assert publisher.pub.infer_author_from_post_html("Written by Grok for Ghost") == "grok"
