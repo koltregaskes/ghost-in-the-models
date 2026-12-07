@@ -43,7 +43,9 @@ def check_artifact(output,inventory):
         sources.append(dict(name=name,kind=kind,source=text))
         if p.suffix=='.html':
             pages+=1;parser=FooterLinks();parser.feed(text)
-            for footer in parser.footers:assert any(urlsplit(r).path.endswith('privacy.html') for r in footer),('Footer privacy link missing',name)
+            for footer in parser.footers:
+                paths = {Path(urlsplit(link).path).name for link in footer}
+                assert {'about.html', 'contact.html', 'privacy.html'} <= paths, ('Footer links missing', name)
     mentions=json.loads((ROOT/'config/privacy-non-request-mentions.json').read_text(encoding='utf-8'))
     inspected=inspect_sources(sources,mentions)
     found.update(inspected['hosts']);resource_hosts.update(inspected['resource_hosts'])

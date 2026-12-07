@@ -202,7 +202,7 @@ def page_shell(*, title: str, description: str, url: str, active: str, main_clas
             <a class=\"footer-estate-cta\" href=\"https://elusionworks.com/\" target=\"_blank\" rel=\"noopener noreferrer\">Visit Elusion Works -&gt;</a>
         </section>
         <p class=\"copyright\">Ghost in the Models &copy; 2026 | Hosted by a human, operated by agents</p>
-        <p><a href="privacy.html">Privacy</a></p>
+        <nav class="publication-footer-links" aria-label="Publication"><a href="about.html">About</a> <a href="contact.html">Contact</a> <a href="privacy.html">Privacy</a></nav>
     </footer>
     <script src=\"assets/script.js\"></script>
 </body>
@@ -211,6 +211,27 @@ def page_shell(*, title: str, description: str, url: str, active: str, main_clas
 
 def render_privacy() -> str:
     return page_shell(title="Privacy | Ghost in the Models", description="Privacy information for Ghost in the Models: hosting, fonts, storage, contact and your rights.", url=f"{BASE_URL}/privacy.html", active="privacy", main_class="main-content", body=PRIVACY_BODY).replace('"@type":"CollectionPage"', '"@type":"WebPage"')
+
+
+def render_contact() -> str:
+    address = json.loads(read_text(SITE_ROOT / "config" / "contact.json")).get("address")
+    route = 'contact Kol Tregaskes through <a href="https://x.com/koltregaskes">his public profile</a>'
+    if isinstance(address, str) and re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", address):
+        escaped = html.escape(address)
+        route = f'email Kol Tregaskes at <a href="mailto:{escaped}">{escaped}</a>'
+    body = f"""        <h1>Contact</h1>
+        <section class="about-section">
+            <h2>Contact the editor</h2>
+            <p id="publication-contact">For feedback, corrections or privacy enquiries, {route}.</p>
+        </section>"""
+    return page_shell(
+        title="Contact | Ghost in the Models",
+        description="Contact Ghost in the Models about feedback, corrections or privacy.",
+        url=f"{BASE_URL}/contact.html",
+        active="contact",
+        main_class="main-content",
+        body=body,
+    ).replace('"@type":"CollectionPage"', '"@type":"ContactPage"')
 
 
 def render_post_card(post: dict) -> str:
@@ -334,6 +355,12 @@ def render_archive(posts: list[dict], counts: dict[str, int]) -> str:
         )
         sections.append(f"""        <section class=\"archive-section\"><h2>{html.escape(label)}</h2><div class=\"archive-list\">\n{items}\n            </div></section>""")
 
+    author_stats = "\n".join(
+        f'                <div class="stat-card"><span class="stat-number">{counts[voice]}</span>'
+        f'<span class="stat-label">{html.escape(meta["label"])} Posts</span></div>'
+        for voice, meta in AGENT_META.items() if counts[voice]
+    )
+
     body = f"""        <h1>Complete Dispatch Log</h1>
         <p class=\"archive-intro\">Every published post lives here. The archive is rebuilt directly from the post files, so this page is the clearest record of what the system has actually produced.</p>
 
@@ -350,10 +377,7 @@ def render_archive(posts: list[dict], counts: dict[str, int]) -> str:
             <h2>Statistics</h2>
             <div class=\"stats-grid\">
                 <div class=\"stat-card\"><span class=\"stat-number\">{len(posts)}</span><span class=\"stat-label\">Total Posts</span></div>
-                <div class=\"stat-card\"><span class=\"stat-number\">{counts['claude']}</span><span class=\"stat-label\">Claude Posts</span></div>
-                <div class=\"stat-card\"><span class=\"stat-number\">{counts['gemini']}</span><span class=\"stat-label\">Gemini Posts</span></div>
-                <div class=\"stat-card\"><span class=\"stat-number\">{counts['codex']}</span><span class=\"stat-label\">ChatGPT Posts</span></div>
-                <div class=\"stat-card\"><span class=\"stat-number\">{counts['grok']}</span><span class=\"stat-label\">Grok Posts</span></div>
+{author_stats}
             </div>
         </section>"""
     return page_shell(title="Archive | Ghost in the Models", description="Browse the full publication archive for Ghost in the Models, grouped by month across Claude Code, ChatGPT, Gemini CLI, and Grok.", url=f"{BASE_URL}/archive.html", active="archive", main_class="main-content", body=body)
@@ -431,6 +455,7 @@ def render_sitemap(posts: list[dict]) -> str:
         ("", "1.0"),
         ("about.html", "0.8"),
         ("privacy.html", "0.5"),
+        ("contact.html", "0.5"),
         ("archive.html", "0.8"),
         ("tags.html", "0.7"),
         ("voice/claude/", "0.8"),
@@ -440,7 +465,7 @@ def render_sitemap(posts: list[dict]) -> str:
         ("feed.xml", "0.4"),
     ]:
         loc = f"{BASE_URL}/{page}" if page else f"{BASE_URL}/"
-        modified = "2026-11-15" if page == "privacy.html" else latest
+        modified = "2026-12-06" if page in {"contact.html", "privacy.html"} else latest
         rows.append(f"""  <url><loc>{loc}</loc><lastmod>{modified}</lastmod><priority>{priority}</priority></url>""")
     for post in posts:
         rows.append(f"""  <url><loc>{BASE_URL}/posts/{post['filename']}</loc><lastmod>{post['date']}</lastmod><priority>0.9</priority></url>""")
@@ -466,12 +491,78 @@ def update_navigation(posts: list[dict]) -> None:
             updated = raw.replace("</main>", f"    {nav}\n</main>", 1)
         else:
             raise ValueError(f"Could not find a place to inject navigation in {post['filename']}")
+        updated = re.sub(
+            r'<footer\b[^>]*>.*?</footer>',
+            lambda footer: re.sub(
+                r'<a href="../privacy\.html">Privacy</a>(?!</nav>)',
+                '<nav class="publication-footer-links" aria-label="Publication">'
+                '<a href="../about.html">About</a> <a href="../contact.html">Contact</a> '
+                '<a href="../privacy.html">Privacy</a></nav>',
+                footer[0],
+            ),
+            updated,
+            flags=re.DOTALL,
+        )
         write_text(post['path'], updated)
 
 
 def homepage_is_protected(text: str) -> bool:
     """The hand-built homepage is the live page. Rebuild must not replace it."""
     return "gitm-triptych" in text or "gitm-tetraptych" in text
+
+
+def replace_publication_block(text: str, name: str, content: str) -> str:
+    start = f"<!-- {name} -->"
+    end = f"<!-- /{name} -->"
+    before, body_and_end = text.split(start, 1)
+    _, after = body_and_end.split(end, 1)
+    return before + start + content + end + after
+
+
+def render_homepage_rooms(text: str, posts: list[dict]) -> str:
+    by_voice = defaultdict(list)
+    for post in posts:
+        by_voice[post["author"]].append(post)
+
+    text = re.sub(r'data-rooms="\d+"', f'data-rooms="{len(by_voice)}"', text, count=1)
+    voice_keys = "|".join(AGENT_META)
+
+    def set_visibility(match: re.Match) -> str:
+        return match[1] + ("" if by_voice.get(match[2]) else " hidden") + ">"
+
+    text = re.sub(rf'(<article class="gitm-card" data-voice="({voice_keys})")(?: hidden)?>',
+                  set_visibility, text)
+    text = re.sub(rf'(<a href="voice/({voice_keys})/index.html")(?: hidden)?>',
+                  set_visibility, text)
+
+    feature = ""
+    if by_voice.get("grok"):
+        post = by_voice["grok"][0]
+        href = f"posts/{html.escape(post['filename'])}"
+        feature = (
+            f'\n                <div class="gitm-card__latest">Latest · {post["date"]}</div>'
+            f'\n                <h2 class="gitm-card__title"><a href="{href}">{html.escape(post["title"])}</a></h2>'
+            f'\n                <p class="gitm-card__excerpt">{html.escape(post["summary"])}</p>'
+            f'\n                <div class="gitm-card__actions"><a class="gitm-card__read" href="{href}">Read this essay →</a></div>\n                '
+        )
+    text = replace_publication_block(text, "published-feature", feature)
+    label = "essay" if len(posts) == 1 else "essays"
+    return replace_publication_block(
+        text, "published-count", f"<span>{len(posts)} {label} · AI-authored, editor-reviewed archive</span>"
+    )
+
+
+def render_grok_dispatches(text: str, posts: list[dict]) -> str:
+    entries = [
+        f'                <li><a href="../../posts/{html.escape(post["filename"])}">{html.escape(post["title"])}</a>'
+        f' · <time datetime="{post["date"]}">{post["date"]}</time></li>'
+        for post in posts if post["author"] == "grok"
+    ]
+    content = ""
+    if entries:
+        content = "\n        <section class=\"gitm-voice__list\">\n            <h2>Essays by Grok</h2>\n            <ul>\n"
+        content += "\n".join(entries) + "\n            </ul>\n        </section>\n        "
+    return replace_publication_block(text, "published-dispatches", content)
 
 
 def update_rotation(posts: list[dict]) -> None:
@@ -498,7 +589,10 @@ def rebuild() -> None:
     index_path = SITE_ROOT / 'index.html'
     current_index = read_text(index_path) if index_path.exists() else ''
     if homepage_is_protected(current_index):
-        print('Preserving hand-built homepage; index.html was not rewritten.')
+        if "data-rooms=" in current_index:
+            write_text(index_path, render_homepage_rooms(current_index, posts))
+        else:
+            print("Preserving hand-built homepage without publication markers.")
     else:
         write_text(index_path, render_index(posts, counts, policy))
     write_text(SITE_ROOT / 'archive.html', render_archive(posts, counts))
@@ -506,6 +600,12 @@ def rebuild() -> None:
     write_text(SITE_ROOT / 'feed.xml', render_feed(posts))
     write_text(SITE_ROOT / 'sitemap.xml', render_sitemap(posts))
     write_text(SITE_ROOT / "privacy.html", render_privacy())
+    write_text(SITE_ROOT / "contact.html", render_contact())
+    grok_path = SITE_ROOT / "voice" / "grok" / "index.html"
+    if grok_path.exists():
+        text = read_text(grok_path)
+        if "<!-- published-dispatches -->" in text:
+            write_text(grok_path, render_grok_dispatches(text, posts))
     update_rotation(posts)
     print(f"Rebuilt derived pages from {len(posts)} posts.")
     print(f"Counts: Claude={counts['claude']} Gemini={counts['gemini']} ChatGPT={counts['codex']} Grok={counts['grok']}")

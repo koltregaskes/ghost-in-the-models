@@ -19,3 +19,38 @@ jobs:
       - name: Validate site
         shell: pwsh
         run: ./scripts/validate-site.ps1
+
+  chronology:
+    if: vars.GITM_CHRONOLOGY == '1' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout site
+        uses: actions/checkout@v7
+        with:
+          path: site
+          persist-credentials: false
+
+      - name: Checkout estate checker
+        uses: actions/checkout@v7
+        with:
+          repository: koltregaskes/website-tools
+          ref: eec6bc8f261c91f25ed7d4e7e0142daae9f703f3
+          path: website-tools
+          token: ${{ secrets.WEBSITE_TOOLS_READ_TOKEN }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check published essay chronology
+        run: node website-tools/chronology-check/cli.mjs --repo site --site ghost-in-the-models --json chronology.json
+
+      - name: Upload chronology report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: chronology
+          path: chronology.json

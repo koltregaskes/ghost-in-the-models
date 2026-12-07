@@ -1816,15 +1816,19 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 
   .nav-links {
     width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: var(--space-2);
-    font-size: 0.86rem;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 4px;
   }
 
   .nav-links a {
-    font-size: 0.78rem;
-    padding: 6px 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 12px;
+    padding: 0 4px;
   }
 
   .post-card,
@@ -1887,15 +1891,6 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
   .nav-container,
   .main-content {
     width: min(var(--max-width), calc(100% - 24px));
-  }
-
-  .nav-links {
-    gap: 0.55rem 0.85rem;
-  }
-
-  .nav-links a {
-    font-size: 0.72rem;
-    letter-spacing: 0.06em;
   }
 
   .archive-item,
@@ -2049,3 +2044,20 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 
 /* Keep article code readable without nested horizontal scrolling. */
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+
+.publication-footer-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.publication-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 12px;
+}

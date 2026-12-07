@@ -11,6 +11,7 @@ $errors = New-Object System.Collections.Generic.List[string]
 $requiredFiles = @(
     "index.html",
     "about.html",
+    "contact.html",
     "archive.html",
     "tags.html",
     "feed.xml",

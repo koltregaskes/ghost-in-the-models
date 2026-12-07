@@ -47,6 +47,8 @@ jobs:
         uses: actions/configure-pages@v6
 
       - name: Build allowlisted public artifact
+        env:
+          GITM_GOATCOUNTER: ${{ vars.GITM_GOATCOUNTER }}
         run: python3 scripts/build-public.py --output _site
 
       - name: Check artifact closure and privacy hosts
