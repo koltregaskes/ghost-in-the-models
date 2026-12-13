@@ -146,7 +146,7 @@ def next_author_label(posts: list[dict]) -> str:
 
 def page_shell(*, title: str, description: str, url: str, active: str, main_class: str, body: str) -> str:
     return f"""<!DOCTYPE html>
-<html lang=\"en\">
+<html lang=\"en-GB\">
 <head>
     <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">
     <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>
