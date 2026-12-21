@@ -34,6 +34,7 @@
   font-family: 'IBM Plex Sans';
   font-style: normal;
   font-weight: 400 600;
+  font-stretch: 100%;
   font-display: swap;
   src: url('ibm-plex-sans-normal.woff2') format('woff2');
 }
