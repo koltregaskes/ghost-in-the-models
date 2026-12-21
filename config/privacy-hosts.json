@@ -1,7 +1,5 @@
 {
   "resource_hosts": [
-    "fonts.googleapis.com",
-    "fonts.gstatic.com",
     "ghostinthemodels.goatcounter.com"
   ],
   "site_hosts": [

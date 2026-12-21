@@ -148,9 +148,7 @@ def page_shell(*, title: str, description: str, url: str, active: str, main_clas
     return f"""<!DOCTYPE html>
 <html lang=\"en\">
 <head>
-    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\">
-    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>
-    <link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,700&display=swap\">
+    <link rel=\"stylesheet\" href=\"assets/fonts/fonts.css\">
     <meta charset=\"UTF-8\">
     <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">
     <meta name=\"referrer\" content=\"strict-origin-when-cross-origin\">
