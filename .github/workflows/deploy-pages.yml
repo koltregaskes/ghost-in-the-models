@@ -38,7 +38,7 @@ jobs:
         shell: pwsh
         run: ./scripts/validate-site.ps1
 
-  deploy:
+  build:
     needs: validate
     runs-on: ubuntu-latest
     permissions:
@@ -46,9 +46,6 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -135,16 +132,27 @@ jobs:
           echo "::error::The uploaded Pages artifact did not become visible after seven checks."
           exit 1
 
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && inputs.gate_probe != 'broken'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
-        if: github.ref == 'refs/heads/main' && inputs.gate_probe != 'broken'
         id: deployment
         uses: actions/deploy-pages@v5
 
   # Other branches never publish. This stands in for deploy and proves the
   # artifact that passed the gate is complete and servable.
   rehearse:
-    needs: deploy
-    if: always() && needs.deploy.result == 'success' && (github.ref != 'refs/heads/main' || inputs.gate_probe == 'broken')
+    needs: build
+    if: github.ref != 'refs/heads/main' || inputs.gate_probe == 'broken'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
