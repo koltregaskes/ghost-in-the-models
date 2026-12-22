@@ -533,7 +533,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 
 .dispatch-stats dt {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--text-mute);
@@ -563,7 +563,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
   display: flex;
   justify-content: space-between;
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--text-mute);
@@ -593,7 +593,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 
 .dispatch-poster-kicker {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--electric);
@@ -657,7 +657,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 .voice-name {
   display: block;
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -792,7 +792,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 .telemetry-label {
   display: block;
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--text-mute);
@@ -984,7 +984,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
   padding: 5px 10px;
   border-radius: 999px;
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -1065,7 +1065,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 .footer-estate-kicker,
 .footer-estate-cta {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.18em;
@@ -1250,7 +1250,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 .post-nav a span {
   display: block;
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--text-mute);
@@ -1575,7 +1575,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 
 .overview-strip span {
   font-family: "IBM Plex Mono", monospace;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   color: var(--text-mute);
@@ -2020,7 +2020,7 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
 
 .dispatch-feature-meta {
   color: var(--muted, oklch(0.7 0.02 260));
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   letter-spacing: 0.08em;
 }
 
