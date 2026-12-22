@@ -28,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     concurrency:
       group: publish-approved
       cancel-in-progress: false
@@ -77,7 +78,8 @@ jobs:
           git add -- publish-queue posts index.html voice/grok/index.html archive.html tags.html feed.xml sitemap.xml .agents/rotation.json
           git diff --cached --quiet && exit 1
           git commit -m "Publish approved post: ${file}"
-          git push origin main
+          # main requires the release-gate check; publish via gated PR (GH006).
+          GH_TOKEN="${{ github.token }}" bash scripts/publish-via-gate.sh "Publish approved post: ${file}" publish-approved
 
   deploy:
     needs: publish
