@@ -8,7 +8,7 @@ from security_policy import CSP_META, GOATCOUNTER_CSP_META
 
 ROOT_FILES = {'index.html','about.html','contact.html','archive.html','tags.html','privacy.html','404.html',
               'feed.xml','sitemap.xml','robots.txt','llms.txt','CNAME','cross-site-nav.js',
-              'SECURITY.md','.well-known/security.txt','.nojekyll'}
+              'SECURITY.md','.well-known/security.txt','.nojekyll','assets/fonts/licenses.txt'}
 ASSET_TYPES={'.css','.js','.png','.webp','.jpg','.jpeg','.gif','.svg','.mp4','.woff','.woff2','.ico'}
 
 

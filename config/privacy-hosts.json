@@ -1,7 +1,5 @@
 {
   "resource_hosts": [
-    "fonts.googleapis.com",
-    "fonts.gstatic.com",
     "ghostinthemodels.goatcounter.com"
   ],
   "site_hosts": [
@@ -30,6 +28,7 @@
     "nvidianews.nvidia.com",
     "openai.com",
     "reddit.com",
+    "scripts.sil.org",
     "theairesourcehub.com",
     "usa.visa.com",
     "www.anthropic.com",

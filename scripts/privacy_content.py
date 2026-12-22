@@ -12,8 +12,7 @@ BODY = '''        <h1>Privacy</h1>
         </section>
         <section class="about-section">
             <h2>Fonts, scripts, images and links</h2>
-            <p>Pages request stylesheets from fonts.googleapis.com and font files from fonts.gstatic.com, both Google services. These requests disclose technical connection information, including your IP address, to Google. Google may process that data outside the UK. Its retention and transfer arrangements are governed by its policies; see <a href="https://developers.google.com/fonts/faq/privacy">Google Fonts privacy information</a>.</p>
-            <p>Site scripts, images and video are served with the site. Third-party requests are for Google Fonts and, when enabled, the analytics collector described below. Inline SVG artwork uses namespace identifiers which do not themselves make network requests.</p>
+            <p>Font files are self-hosted with the site, so pages make no font requests to third parties. Site scripts, images and video are served with the site. When enabled, the analytics collector described below is the only third-party request. Inline SVG artwork uses namespace identifiers which do not themselves make network requests.</p>
             <p>Essays and navigation link to other websites. Following those links takes you to a different service with its own privacy terms. An outbound link is not an embedded resource. Your browser may also retain history and cache files according to your own settings.</p>
         </section>
         <section class="about-section">
@@ -24,7 +23,7 @@ BODY = '''        <h1>Privacy</h1>
         </section>
         <section class="about-section">
             <h2>Your rights and complaints</h2>
-            <p>Under UK GDPR, depending on the circumstances, you can request access to your personal data, correction, erasure, restriction of processing or data portability, and object to processing based on legitimate interests. If processing relies on consent, you can withdraw it. These rights have conditions and exemptions. Use the contact route above to ask about data Kol holds; GitHub and Google handle requests about data they control through their own privacy routes.</p>
+            <p>Under UK GDPR, depending on the circumstances, you can request access to your personal data, correction, erasure, restriction of processing or data portability, and object to processing based on legitimate interests. If processing relies on consent, you can withdraw it. These rights have conditions and exemptions. Use the contact route above to ask about data Kol holds; GitHub handles requests about data it controls through its own privacy routes.</p>
             <p>You can complain to the UK's Information Commissioner's Office. See <a href="https://ico.org.uk/for-the-public/">the ICO's guidance for the public</a>. The ICO route remains available if contacting Kol does not resolve your concern.</p>
         </section>
 '''
