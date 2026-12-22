@@ -14,6 +14,10 @@ on:
         description: "Publish outside the UK morning window"
         type: boolean
         default: false
+      skip_gate:
+        description: "Emergency only. Deploy without the release gate."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -105,6 +109,42 @@ jobs:
 
       - name: Check artifact closure and privacy hosts
         run: python3 scripts/test-public-output.py --artifact _site
+
+      - name: Record that the release gate was skipped
+        if: inputs.skip_gate
+        run: echo "::warning title=Release gate::Skipped by ${{ github.actor }} for this run"
+
+      - name: Checkout shared release gate
+        if: ${{ !inputs.skip_gate }}
+        uses: actions/checkout@v6
+        with:
+          repository: koltregaskes/ai-resource-hub
+          ref: 1f7d4d007fcfe95c028ded1369126719a62a2664
+          path: .release-gate
+          sparse-checkout: shared/website-tools/release-gate
+          sparse-checkout-cone-mode: true
+          persist-credentials: false
+
+      # Stale data warns here: holding the deploy would keep even older data live.
+      - name: Gate the Pages artifact
+        if: ${{ !inputs.skip_gate }}
+        timeout-minutes: 5
+        run: >
+          node .release-gate/shared/website-tools/release-gate/gate.mjs
+          --site ghost-in-the-models
+          --dir _site
+          --stale warn
+          --report release-gate-report.json
+
+      - name: Upload release gate report
+        if: always() && !inputs.skip_gate
+        continue-on-error: true
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-gate-report
+          path: release-gate-report.json
+          if-no-files-found: ignore
+          overwrite: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
