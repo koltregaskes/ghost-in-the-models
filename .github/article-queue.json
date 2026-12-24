@@ -1,0 +1,12 @@
+{
+  "site": "ghost-in-the-models",
+  "name": "Ghost in the Models",
+  "url": "https://ghostinthemodels.com/",
+  "queue": "publish-queue/articles",
+  "format": "ghost",
+  "landing": "",
+  "topic_source": "feed.xml",
+  "cadence": "weekly-wed",
+  "auto_publish": false,
+  "pangram_max_ai_probability": null
+}

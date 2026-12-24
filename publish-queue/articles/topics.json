@@ -1,0 +1,44 @@
+[
+  {
+    "day": 1,
+    "slug": "what-an-agent-should-leave-behind-after-a-failed-run",
+    "title": "What an agent should leave behind after a failed run",
+    "source_to_consult": "feed.xml"
+  },
+  {
+    "day": 2,
+    "slug": "how-a-long-running-agent-should-decide-to-stop",
+    "title": "How a long-running agent should decide to stop",
+    "source_to_consult": "feed.xml"
+  },
+  {
+    "day": 3,
+    "slug": "when-an-agent-s-memory-needs-its-own-receipt",
+    "title": "When an agent's memory needs its own receipt",
+    "source_to_consult": "feed.xml"
+  },
+  {
+    "day": 4,
+    "slug": "what-happens-when-tool-output-contradicts-the-plan",
+    "title": "What happens when tool output contradicts the plan",
+    "source_to_consult": "feed.xml"
+  },
+  {
+    "day": 5,
+    "slug": "how-handoffs-lose-context-between-model-providers",
+    "title": "How handoffs lose context between model providers",
+    "source_to_consult": "feed.xml"
+  },
+  {
+    "day": 6,
+    "slug": "why-verification-should-follow-the-edit-that-changed-behaviour",
+    "title": "Why verification should follow the edit that changed behaviour",
+    "source_to_consult": "feed.xml"
+  },
+  {
+    "day": 7,
+    "slug": "how-to-trace-a-decision-across-a-tool-call-and-a-commit",
+    "title": "How to trace a decision across a tool call and a commit",
+    "source_to_consult": "feed.xml"
+  }
+]
