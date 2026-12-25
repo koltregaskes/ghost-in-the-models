@@ -180,7 +180,7 @@ def declarations(source):
     return result
 
 
-COLOUR_PROPERTIES={'color','background','background-color','background-image','opacity','outline','outline-color','content','display','visibility','background-clip','-webkit-background-clip','filter','mix-blend-mode','mask-image','-webkit-mask-image','-webkit-text-fill-color','all','background-blend-mode','fill','stroke'}
+COLOUR_PROPERTIES={'color','color-scheme','background','background-color','background-image','opacity','outline','outline-color','content','display','visibility','background-clip','-webkit-background-clip','filter','mix-blend-mode','mask-image','-webkit-mask-image','-webkit-text-fill-color','all','background-blend-mode','fill','stroke'}
 def parse(source):
     source=re.sub(r'/\*.*?\*/','',source,flags=re.S);rules=[];excluded=[]
     def walk(text,conditions=()):
@@ -247,6 +247,8 @@ def media_bounds(condition):
         if match:bounds.append((match[1],float(match[2])));continue
         preference=re.fullmatch(r'\(\s*prefers-reduced-motion\s*:\s*(reduce|no-preference)\s*\)',term)
         if preference:bounds.append(('motion',preference[1]));continue
+        scheme=re.fullmatch(r'\(\s*prefers-color-scheme\s*:\s*(dark|light)\s*\)',term)
+        if scheme:bounds.append(('scheme',scheme[1]));continue
         raise Unsupported('Unsupported media condition: '+condition)
     return tuple(bounds)
 
@@ -264,12 +266,13 @@ def viewport_widths(rules):
 
 
 @lru_cache(None)
-def active(conditions,width,preference='no-preference'):
+def active(conditions,width,preference='no-preference',scheme='dark'):
     for condition in conditions:
         if condition.startswith('@supports') and not re.fullmatch(r'@supports(?: not)? \(animation-timeline: (?:scroll|view)\(\)\)',condition):raise Unsupported('Unsupported feature condition: '+condition)
         for bound,value in media_bounds(condition):
             if bound=='min' and width<value or bound=='max' and width>value:return False
             if bound=='motion' and preference!=value:return False
+            if bound=='scheme' and scheme!=value:return False
         # The current feature/container branches contain layout/reveal controls;
         # their colour-bearing extensions are rejected below rather than masked.
     return True
@@ -352,22 +355,25 @@ def keywords(value):
 def ink_token(ink):return 'rgba('+','.join(str(v*255) for v in ink[:3])+','+str(ink[3])+')'
 
 
-def computed(node,rules,width,cache,inventory,preference='no-preference'):
+def computed(node,rules,width,cache,inventory,preference='no-preference',scheme='dark'):
     if node in cache:return cache[node]
-    parent=computed(node.parent,rules,width,cache,inventory,preference) if node.parent else dict(variables={},color=[1,1,1,1],opacity=1,bg=[[0,0,0,0]],properties={})
+    parent=computed(node.parent,rules,width,cache,inventory,preference,scheme) if node.parent else None
     winners={}
     for selector,dec,conditions,order in rules:
-        if active(conditions,width,preference) and matches(node,selector):
+        if active(conditions,width,preference,scheme) and matches(node,selector):
             for name,value,important in dec:
                 priority=(important,specificity(selector),order)
                 if name not in winners or priority>=winners[name][0]:winners[name]=(priority,value)
-    variables=dict(parent['variables']);variables.update({k:v[1] for k,v in winners.items() if k.startswith('--')})
+    variables=dict(parent['variables']) if parent else {};variables.update({k:v[1] for k,v in winners.items() if k.startswith('--')})
     props={}
     for name,(_,value) in winners.items():
         if name.startswith('--'):continue
         if name in COLOUR_PROPERTIES:
             try:props[name]=keywords(expand(value,variables))
             except InvalidVariable:inventory.add((name,value,'invalid computed value; CSS inheritance/initial value applies'))
+    if parent is None:
+        ua_light=props.get('color-scheme')=='light'
+        parent=dict(variables={},color=[0,0,0,1] if ua_light else [1,1,1,1],opacity=1,bg=[[0,0,0,0]],properties={},ua_canvas=[1,1,1,1] if ua_light else [0,0,0,1])
     if props.get('mix-blend-mode','normal')!='normal':raise Unsupported('Non-text blend artwork needs an explicit named exception')
     if props.get('background-blend-mode','normal')!='normal' or any(k in props for k in {'all','fill','stroke'}):raise Unsupported('Colour reset/blend/SVG paint needs an explicit fixture')
     if '-webkit-text-fill-color' in props:raise Unsupported('Independent text-fill colour requires a rendered measurement')
@@ -397,7 +403,7 @@ def computed(node,rules,width,cache,inventory,preference='no-preference'):
         opacity=float(props.get('opacity','1'))
     except ValueError as exc:raise Unsupported(str(exc)) from exc
     if not 0<=opacity<=1:raise Unsupported('Unsupported opacity value')
-    result=dict(variables=variables,color=ink,opacity=opacity,bg=bgs,properties=props)
+    result=dict(variables=variables,color=ink,opacity=opacity,bg=bgs,properties=props,ua_canvas=parent['ua_canvas'])
     cache[node]=result;return result
 
 
@@ -406,8 +412,8 @@ def computed(node,rules,width,cache,inventory,preference='no-preference'):
 DECORATIVE={'.atmosphere::before','.atmosphere::after','.noise','.reading-progress','.logo a::before','.nav-links a::after','.btn::after','.btn:hover::after','.voice-card::before','.dispatch-poster::before','.post-card::before','.post-card:hover::before','.author-badge::before','.author-profile::before','.dispatch-feature::before','body.voiced::before','.gitm-topbar__mark','.gitm-topbar__crumb-sep','.gitm-lifewire__dot','.gitm-lifewire__dot--claude','.gitm-lifewire__dot--gemini','.gitm-lifewire__dot--codex','.gitm-lifewire__dot--grok','.gitm-tone__bar','.gitm-tone__fill[data-tone="factual"]','.gitm-tone__fill[data-tone="reflective"]','.gitm-tone__fill[data-tone="argumentative"]','.gitm-tone__fill[data-tone="hedged"]'}
 
 
-def pairs_for(node,rules,width,inventory,preference='no-preference'):
-    cache={};style=computed(node,rules,width,cache,inventory,preference);props=style['properties']
+def pairs_for(node,rules,width,inventory,preference='no-preference',scheme='dark'):
+    cache={};style=computed(node,rules,width,cache,inventory,preference,scheme);props=style['properties'];ua_canvas=style['ua_canvas']
     if props.get('display')=='none' or props.get('visibility')=='hidden':return [],'explicitly hidden'
     if node.attrs.get('aria-disabled')=='true':return [],'disabled control exception'
     if style['opacity']==0:return [],'zero-opacity hidden state'
@@ -417,18 +423,18 @@ def pairs_for(node,rules,width,inventory,preference='no-preference'):
     chain=[];current=node
     while current:
         chain.append(current);current=current.parent
-    if any(computed(item,rules,width,cache,inventory,preference)['opacity']==0 or computed(item,rules,width,cache,inventory,preference)['properties'].get('display')=='none' for item in chain):return [],'explicitly hidden ancestor'
+    if any(computed(item,rules,width,cache,inventory,preference,scheme)['opacity']==0 or computed(item,rules,width,cache,inventory,preference,scheme)['properties'].get('display')=='none' for item in chain):return [],'explicitly hidden ancestor'
     output=[]
     for fg in fgs:
         pixels=[(fg,[0,0,0,0])]
         for item in chain:
-            s=computed(item,rules,width,cache,inventory,preference);new=[]
+            s=computed(item,rules,width,cache,inventory,preference,scheme);new=[]
             for f,b in pixels:
                 for bg in s['bg']:
                     # Both pixels pass through the same group opacity.
                     new.append((filtered(composite(f,bg,s['opacity']),s['properties'].get('filter','none')),filtered(composite(b,bg,s['opacity']),s['properties'].get('filter','none'))))
             pixels=new
-        for f,b in pixels:output.append((ratio(over(f,[0,0,0,1]),over(b,[0,0,0,1])),4.5,'text'))
+        for f,b in pixels:output.append((ratio(over(f,ua_canvas),over(b,ua_canvas)),4.5,'text'))
     outline=props.get('outline-color')
     if not outline and 'outline' in props:
         m=re.fullmatch(r'[\d.]+(?:px|rem|em)\s+(?:solid|dashed)\s+(.+)',props['outline'])
@@ -438,7 +444,7 @@ def pairs_for(node,rules,width,inventory,preference='no-preference'):
         actual='rgba('+','.join(str(v*255) for v in style['color'][:3])+','+str(style['color'][3])+')'
         try:ink=colour(outline,{'__ink':actual})
         except ValueError as exc:raise Unsupported(str(exc)) from exc
-        canvas=[0,0,0,1]
+        canvas=list(ua_canvas)
         for item in reversed(chain[1:]):
             s=cache[item];canvas=over(s['bg'][0],canvas)
         output.append((ratio(over(ink,canvas),canvas),3,'focus outline'))
@@ -467,18 +473,20 @@ def filtered(pixel,source):
 
 def audit_sources(sources):
     pairs=[];exempt=[];inventory=set();unsupported=[];coverage=[];viewports={}
+    schemes=['dark','light']
     for name,source in sources:
         try:
             rules,animation=parse(source)
             widths=viewport_widths(rules)
             # Reuse arithmetic only when the complete active colour cascade is
-            # identical. Every boundary width still gets its own reported pairs.
+            # identical. Every boundary width and colour scheme still gets its own reported pairs.
             groups={}
             for width in widths:
                 for preference in ['no-preference','reduce']:
-                    signature=tuple(order for _,dec,conditions,order in rules if relevant(dec) and active(conditions,width,preference))
-                    groups.setdefault(signature,[]).append((width,preference))
-            viewports[name]=dict(widths=widths,preferences=['no-preference','reduce'],distinct_colour_cascades=len(groups))
+                    for scheme in schemes:
+                        signature=tuple(order for _,dec,conditions,order in rules if relevant(dec) and active(conditions,width,preference,scheme))
+                        groups.setdefault(signature,[]).append((width,preference,scheme))
+            viewports[name]=dict(widths=widths,preferences=['no-preference','reduce'],schemes=schemes,distinct_colour_cascades=len(groups))
         except Unsupported as exc:unsupported.append(dict(file=name,error=str(exc)));continue
         voices=name=='voices.css';themes=['neutral','claude','gemini','codex','grok'] if voices else ['claude','gemini','codex','grok']
         coverage.extend(dict(file=name,selector=s,properties=[k for k,_,_ in d],conditions=list(c)) for s,d,c,_ in rules if relevant(d))
@@ -492,16 +500,16 @@ def audit_sources(sources):
                 exempt.append(dict(file=name,selector=selector,reason='named non-text artwork paint'));continue
             for theme in themes:
                 for equivalent in groups.values():
-                    width,preference=equivalent[0]
-                    if not active(conditions,width,preference):continue
+                    width,preference,scheme=equivalent[0]
+                    if not active(conditions,width,preference,scheme):continue
                     for state in [set(),{'hover','focus','focus-visible'},{'sibling-hover'}]:
                         try:
                             target=probe(selector,theme,voices,state)
-                            found,reason=pairs_for(target,rules,width,inventory,preference)
-                            if reason:exempt.append(dict(file=name,selector=selector,theme=theme,width=width,reason=reason))
+                            found,reason=pairs_for(target,rules,width,inventory,preference,scheme)
+                            if reason:exempt.append(dict(file=name,selector=selector,theme=theme,width=width,scheme=scheme,reason=reason))
                             for value,threshold,role in found:
-                                for sampled_width,sampled_preference in equivalent:
-                                    pairs.append(dict(file=name,selector=selector,theme=theme,width=sampled_width,preference=sampled_preference,state='sibling-hover' if 'sibling-hover' in state else 'interactive' if state else 'normal',role=role,ratio=round(value,5),threshold=threshold))
-                        except (ValueError,KeyError) as exc:unsupported.append(dict(file=name,selector=selector,theme=theme,width=width,error=str(exc)))
+                                for sampled_width,sampled_preference,sampled_scheme in equivalent:
+                                    pairs.append(dict(file=name,selector=selector,theme=theme,width=sampled_width,preference=sampled_preference,scheme=sampled_scheme,state='sibling-hover' if 'sibling-hover' in state else 'interactive' if state else 'normal',role=role,ratio=round(value,5),threshold=threshold))
+                        except (ValueError,KeyError) as exc:unsupported.append(dict(file=name,selector=selector,theme=theme,width=width,scheme=scheme,error=str(exc)))
     if not pairs and not unsupported:unsupported.append(dict(error='No colour pairs were examined; empty coverage cannot pass'))
     return dict(declarations=coverage,pairs=pairs,failures=[p for p in pairs if p['ratio']+.00001<p['threshold']],unsupported=unsupported,exceptions=exempt,computed_value_notes=sorted(inventory),viewports=viewports)
