@@ -647,7 +647,7 @@
         const sid = n.getAttribute(selectorAttr);
         if (!sid) return;
         n.addEventListener("mouseenter", () => setHot(sid, true));
-        n.addEventListener("mouseleave", () => setHot(sid, false));
+        n.addEventListener("mouseleave", () => setHot(false));
         n.addEventListener("focus", () => setHot(sid, true));
         n.addEventListener("blur", () => setHot(sid, false));
       });
