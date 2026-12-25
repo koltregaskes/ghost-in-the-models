@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta name="robots" content="noindex, follow">
   <meta charset="utf-8" />
@@ -14,13 +14,13 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 1px;
-      border-top: 1px solid rgba(255,255,255,0.06);
-      border-bottom: 1px solid rgba(255,255,255,0.06);
+      border-top: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
     }
     .gitm-quadgrid .gitm-card {
       min-height: 560px;
-      border-right: 1px solid rgba(255,255,255,0.06);
-      border-bottom: 1px solid rgba(255,255,255,0.06);
+      border-right: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
       transition: transform 360ms cubic-bezier(.22,1,.36,1), filter 300ms ease;
     }
     .gitm-quadgrid .gitm-card:nth-child(2n) { border-right: none; }
@@ -29,18 +29,18 @@
     @media (max-width: 960px) {
       .gitm-quadgrid { grid-template-columns: 1fr; }
       .gitm-quadgrid .gitm-card { min-height: auto; }
-      .gitm-quadgrid .gitm-card:nth-child(2n) { border-right: 1px solid rgba(255,255,255,0.06); }
+      .gitm-quadgrid .gitm-card:nth-child(2n) { border-right: 1px solid color-mix(in srgb, var(--rule) 80%, transparent); }
     }
     @media (prefers-reduced-motion: reduce) {
       .gitm-quadgrid .gitm-card { transition: none; }
     }
     .gitm-note {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 12px;
       letter-spacing: .08em;
-      opacity: .6;
+      color: var(--ink-soft);
       padding: 10px 56px;
-      border-top: 1px solid rgba(255,255,255,0.08);
+      border-top: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
     }
   </style>
 </head>

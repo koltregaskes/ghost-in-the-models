@@ -718,6 +718,23 @@
     });
   }
 
+  function bootLifewireToggle() {
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelectorAll(".gitm-lifewire").forEach(host => {
+      const btn = host.querySelector(".gitm-lifewire__toggle");
+      if (!btn) return;
+      const setPaused = (paused) => {
+        host.classList.toggle("is-paused", paused);
+        btn.setAttribute("aria-pressed", String(paused));
+        btn.textContent = paused ? "Play" : "Pause";
+      };
+      setPaused(Boolean(reduce));
+      btn.addEventListener("click", () => {
+        setPaused(!host.classList.contains("is-paused"));
+      });
+    });
+  }
+
   function boot() {
     bootPortraits();
     bootCrossToggle();
@@ -725,6 +742,7 @@
     bootDiffSync();
     bootTonePopover();
     bootLifewireAuto();
+    bootLifewireToggle();
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", boot);
