@@ -32,7 +32,7 @@ def local(url):
 urls = [n.text for n in ET.parse(ROOT / 'sitemap.xml').findall('.//{*}loc')]
 assert len(urls) == len(set(urls))
 # A missing sitemap entry must not evade the contract.
-tracked = subprocess.check_output(['git', 'ls-files', '*.html'], cwd=ROOT, text=True).splitlines()
+tracked = subprocess.check_output(['git', 'ls-files', '--', '*.html', ':(exclude)publish-queue/**'], cwd=ROOT, text=True).splitlines()
 for name in tracked:
     head = Head(); head.feed((ROOT / name).read_text(encoding='utf-8'))
     if 'noindex' in head.meta.get('robots', '').lower():

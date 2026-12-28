@@ -114,13 +114,15 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-Write-Host "Checking Europe/London timezone data..." -ForegroundColor Cyan
+Write-Host "Preparing timezone data for the publisher check..." -ForegroundColor Cyan
+python -m pip install --disable-pip-version-check -q --constraint (Join-Path $SiteRoot "requirements.txt") tzdata
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
 python -c "from zoneinfo import ZoneInfo; ZoneInfo('Europe/London')"
 if ($LASTEXITCODE -ne 0) {
-    python -m pip install --disable-pip-version-check -q "tzdata>=2024.2"
-    if ($LASTEXITCODE -ne 0) {
-        exit $LASTEXITCODE
-    }
+    exit $LASTEXITCODE
 }
 
 Write-Host "Running approved-publisher dry run..." -ForegroundColor Cyan
