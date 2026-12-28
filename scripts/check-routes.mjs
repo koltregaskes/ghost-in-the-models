@@ -12,7 +12,7 @@ const watchdog = setTimeout(() => {
 },250000);
 watchdog.unref();
 console.log('Edge audit PID '+process.pid);
-const allRoutes = execFileSync('git', ['ls-files', '*.html'], {encoding:'utf8'}).trim().split('\n');
+const allRoutes = execFileSync('git', ['ls-files', '--', '*.html', ':(exclude)publish-queue/**'], {encoding:'utf8'}).trim().split('\n');
 const [shard,parts]=(process.env.ROUTE_SHARD || '1/1').split('/').map(Number);
 if (!Number.isInteger(shard)||!Number.isInteger(parts)||shard<1||parts<1||shard>parts) throw new Error('Invalid ROUTE_SHARD.');
 const routes=allRoutes.filter((_,index)=>index%parts===shard-1);

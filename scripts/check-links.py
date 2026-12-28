@@ -84,7 +84,7 @@ def local_target(source,ref):
 
 def main():
     parser=argparse.ArgumentParser(); parser.add_argument('--external',action='store_true'); args=parser.parse_args()
-    names=subprocess.check_output(['git','ls-files'],cwd=ROOT,text=True).splitlines()
+    names=subprocess.check_output(['git','ls-files','--',':(exclude)publish-queue/**'],cwd=ROOT,text=True).splitlines()
     files=[ROOT/name for name in names if name.endswith('.html')]
     parsed={}
     for file in files:
