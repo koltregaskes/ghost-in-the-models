@@ -155,7 +155,7 @@ jobs:
     if: github.ref != 'refs/heads/main' || inputs.gate_probe == 'broken'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: github-pages
           path: site
