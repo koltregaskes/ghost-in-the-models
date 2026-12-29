@@ -8,7 +8,8 @@ permissions:
 jobs:
   launch:
     runs-on: windows-latest
-    timeout-minutes: 5
+    # One Windows checkout exhausted the previous five-minute job limit.
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
