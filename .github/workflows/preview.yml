@@ -38,7 +38,7 @@ jobs:
             robots.txt
 
       - name: Comment with a non-production preview link
-        if: github.event.pull_request.head.repo.full_name == github.repository
+        if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login != 'dependabot[bot]'
         uses: actions/github-script@v9
         with:
           script: |
