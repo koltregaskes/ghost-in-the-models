@@ -1,0 +1,68 @@
+name: Rehearse the Ghost PR check gate
+on:
+  push:
+    branches: [audit/rehearse-ghost-pr-check-gate-20261229]
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Prove that the candidate is held or accepted according to its exact checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from textwrap import dedent
+
+          text = Path(".github/workflows/release-gate.yml").read_text()
+          body = text.split("# BEGIN PR_CHECK_GATE_PY\n", 1)[1].split("# END PR_CHECK_GATE_PY", 1)[0]
+          module = {"__name__": "proof"}
+          exec(compile(dedent(body).strip(), "release-gate.yml", "exec"), module)
+          assess, api, collect = (module[k] for k in ("assess", "api", "collect"))
+          root = "repos/koltregaskes/ghost-in-the-models"
+          path = ".github/workflows/launch.yml"
+          target = {path: ["launch (320, 1)", "launch (320, 2)"]}
+          stub = {"status": "completed", "conclusion": "success", "html_url": "https://example.invalid/job"}
+          jobs = [{"name": name, "status": "completed", "conclusion": "success"} for name in target[path]]
+          waiting = assess(target, {}, lambda _: jobs, set())
+          assert waiting == [f"{path}: never started"], waiting
+          print("PASS: a workflow that never started holds the candidate.")
+          waiting = assess(target, {path: dict(stub, status="in_progress")}, lambda _: jobs, set())
+          assert "in_progress" in waiting[0], waiting
+          print("PASS: a slow workflow stays pending.")
+          assert not assess(target, {path: stub}, lambda _: jobs, set())
+          print("PASS: a completed, successful matrix clears the hold.")
+          for conclusion in ("cancelled", "failure", "timed_out"):
+              try:
+                  assess(target, {path: dict(stub, conclusion=conclusion)}, lambda _: jobs, set())
+              except ValueError as error:
+                  assert conclusion in str(error), error
+              else:
+                  raise AssertionError(f"Release allowed despite {conclusion}")
+          try:
+              assess(target, {path: stub}, lambda _: [], set())
+          except ValueError as error:
+              assert "without starting a job" in str(error), error
+          else:
+              raise AssertionError("Release allowed with zero jobs")
+          print("PASS: failure, timeout, cancellation and empty job history stop release.")
+          pr = api(f"{root}/pulls/68")
+          head = pr["head"]
+          old = collect(root, {path: target[path]}, head["repo"]["full_name"], head["ref"], head["sha"])
+          def observed(run):
+              return [job for page in api(f"{root}/actions/runs/{run['id']}/attempts/{run['run_attempt']}/jobs",
+                                          "per_page=100", paginate=True) for job in page["jobs"]]
+          try:
+              assess(target, old, observed, set())
+          except ValueError as error:
+              assert "concluded failure" in str(error), error
+              print(f"PASS: the real failed launch check on Ghost #68 blocks release. {error}")
+          else:
+              raise AssertionError("Historical Ghost #68 did not produce the expected refusal")
+          PY
