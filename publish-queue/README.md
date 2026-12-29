@@ -18,3 +18,5 @@ To approve one post:
 The publisher then waits for the next UK window (Monday to Thursday, 09:00-09:59, Europe/London). It moves one eligible file into `posts/`, rebuilds the archive, feed, tags, and sitemap, and deploys. It leaves the hand-built homepage in place.
 
 An editor "yay" is not enough. A file without the marker is ignored. The workflow only publishes from `main`.
+
+The scheduled article pipeline uses [its own queue records](articles/README.md) in this directory.
