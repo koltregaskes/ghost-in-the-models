@@ -13,8 +13,10 @@
   ],
   "navigation_hosts": [
     "about.fb.com",
+    "aws.amazon.com",
     "axylusion.com",
     "cdn.openai.com",
+    "code.claude.com",
     "developer.mozilla.org",
     "developers.google.com",
     "docs.github.com",
@@ -34,6 +36,7 @@
     "www.anthropic.com",
     "www.goatcounter.com",
     "www.nasa.gov",
+    "www.rfc-editor.org",
     "x.com"
   ]
 }
