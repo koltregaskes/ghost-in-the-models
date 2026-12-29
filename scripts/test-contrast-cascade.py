@@ -127,6 +127,19 @@ class RoundFiveTests(unittest.TestCase):
     def test_other_preference_features_fail_explicitly(self):
         r=report('@media (prefers-contrast: more){.review-motion{color:#000}}')
         self.assertTrue(r['unsupported'])
+    def test_light_color_scheme_failure_cannot_be_masked_by_dark(self):
+        r=report('@media (prefers-color-scheme: light){:root{color-scheme:light;--paper:#faf8f4;--ink:#1b1714}.gitm-source-note{color:#ccc}}')
+        self.assertFalse(r['unsupported'])
+        self.assertTrue(any(p['selector']=='.gitm-source-note' and p['scheme']=='light' for p in r['failures']))
+        self.assertFalse(any(p['selector']=='.gitm-source-note' and p['scheme']=='dark' for p in r['failures']))
+    def test_dark_color_scheme_failure_cannot_be_masked_by_light(self):
+        r=report('.gitm-source-note{color:#111}@media (prefers-color-scheme: light){:root{color-scheme:light;--paper:#faf8f4;--ink:#1b1714}}')
+        self.assertFalse(r['unsupported'])
+        self.assertTrue(any(p['selector']=='.gitm-source-note' and p['scheme']=='dark' for p in r['failures']))
+        self.assertFalse(any(p['selector']=='.gitm-source-note' and p['scheme']=='light' for p in r['failures']))
+    def test_unknown_color_scheme_media_value_fails_explicitly(self):
+        r=report('@media (prefers-color-scheme: sepia){.gitm-source-note{color:#000}}')
+        self.assertTrue(r['unsupported'])
 
 
 if __name__=='__main__':unittest.main()

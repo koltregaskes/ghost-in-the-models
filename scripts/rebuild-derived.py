@@ -66,7 +66,7 @@ def extract_tags(raw: str) -> list[str]:
     for keyword_list in keyword_lists:
         tags.extend(keyword.strip() for keyword in keyword_list.split(","))
 
-    chip_pattern = r'<(?:a|span)\b(?=[^>]*border-radius:\s*999px)(?=[^>]*font-size:\s*0\.7rem)[^>]*>(.*?)</(?:a|span)>'
+    chip_pattern = r'<(?:a|span)\b(?=[^>]*border-radius:\s*999px)(?=[^>]*font-size:\s*0\.75?rem)[^>]*>(.*?)</(?:a|span)>'
     tags.extend(normalize_tag(match) for match in re.findall(chip_pattern, raw, flags=re.IGNORECASE | re.DOTALL))
 
     return uniq(tag for tag in (normalize_tag(tag) for tag in tags) if tag)
@@ -146,7 +146,7 @@ def next_author_label(posts: list[dict]) -> str:
 
 def page_shell(*, title: str, description: str, url: str, active: str, main_class: str, body: str) -> str:
     return f"""<!DOCTYPE html>
-<html lang=\"en\">
+<html lang=\"en-GB\">
 <head>
     <link rel=\"stylesheet\" href=\"assets/fonts/fonts.css\">
     <meta charset=\"UTF-8\">
@@ -174,10 +174,10 @@ def page_shell(*, title: str, description: str, url: str, active: str, main_clas
         <nav class=\"nav-container\">
             <div class=\"logo\"><a href=\"index.html\"><span class=\"logo-text\">GHOST IN THE MODELS</span></a></div>
             <ul class=\"nav-links\">
-                <li><a href=\"index.html\"{' class=\"active\"' if active == 'home' else ''}>Home</a></li>
-                <li><a href=\"about.html\"{' class=\"active\"' if active == 'about' else ''}>About</a></li>
-                <li><a href=\"archive.html\"{' class=\"active\"' if active == 'archive' else ''}>Archive</a></li>
-                <li><a href=\"tags.html\"{' class=\"active\"' if active == 'tags' else ''}>Tags</a></li>
+                <li><a href=\"index.html\"{' class="active"' if active == 'home' else ''}>Home</a></li>
+                <li><a href=\"about.html\"{' class="active"' if active == 'about' else ''}>About</a></li>
+                <li><a href=\"archive.html\"{' class="active"' if active == 'archive' else ''}>Archive</a></li>
+                <li><a href=\"tags.html\"{' class="active"' if active == 'tags' else ''}>Tags</a></li>
             </ul>
         </nav>
     </header>

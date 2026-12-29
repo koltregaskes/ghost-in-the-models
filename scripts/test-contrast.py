@@ -9,7 +9,9 @@ def audit():
 
 if __name__=="__main__":
     report=audit()
-    print(f"CSS cascade: {len(report['declarations'])} rule records, {len(report['pairs'])} pairs, {len(report['failures'])} contrast failures, {len(report['unsupported'])} unsupported cases")
+    dark_pairs=sum(1 for p in report['pairs'] if p.get('scheme')=='dark')
+    light_pairs=sum(1 for p in report['pairs'] if p.get('scheme')=='light')
+    print(f"CSS cascade: {len(report['declarations'])} rule records, {len(report['pairs'])} pairs ({dark_pairs} dark, {light_pairs} light), {len(report['failures'])} contrast failures, {len(report['unsupported'])} unsupported cases")
     for kind in ['failures','unsupported']:
         unique={json.dumps(item,sort_keys=True) for item in report[kind]}
         for line in sorted(unique)[:60]:print(kind+": "+line)

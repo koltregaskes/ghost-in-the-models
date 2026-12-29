@@ -12,3 +12,4 @@ jobs:
       - uses: actions/checkout@v7
       - run: python3 scripts/test-contrast.py
       - run: python3 scripts/test-contrast-cascade.py
+      - run: python3 scripts/test-design-system-a11y.py

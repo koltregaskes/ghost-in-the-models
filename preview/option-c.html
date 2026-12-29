@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta name="robots" content="noindex, follow">
   <meta charset="utf-8" />
@@ -14,8 +14,8 @@
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 1px;
-      border-top: 1px solid rgba(255,255,255,0.06);
-      border-bottom: 1px solid rgba(255,255,255,0.06);
+      border-top: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
+      border-bottom: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
     }
     .gitm-quadrow .gitm-card {
       min-height: 760px;
@@ -43,7 +43,7 @@
       .gitm-quadrow .gitm-card {
         min-height: 72vh;
         scroll-snap-align: start;
-        border-right: 1px solid rgba(255,255,255,0.06);
+        border-right: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -51,11 +51,11 @@
     }
     .gitm-note {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 12px;
       letter-spacing: .08em;
-      opacity: .6;
+      color: var(--ink-soft);
       padding: 10px 56px;
-      border-top: 1px solid rgba(255,255,255,0.08);
+      border-top: 1px solid color-mix(in srgb, var(--rule) 80%, transparent);
     }
   </style>
 </head>
