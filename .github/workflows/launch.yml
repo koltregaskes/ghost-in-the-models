@@ -33,3 +33,9 @@ jobs:
       - run: python scripts/check-seo.py
       - name: Audit all routes using preinstalled Edge (no browser download)
         run: npm run test:routes
+      - name: Essay finder in a real browser at phone and desktop widths
+        if: always() && matrix.width == 390 && matrix.shard == 1
+        run: npm run test:finder
+      - name: Visitor regressions (not-found page, focus ring, off-screen animation)
+        if: always() && matrix.width == 390 && matrix.shard == 1
+        run: npm run test:regressions

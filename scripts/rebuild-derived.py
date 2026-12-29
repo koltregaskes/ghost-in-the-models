@@ -9,7 +9,9 @@ import re
 import sys
 from collections import defaultdict
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 SITE_ROOT = Path(__file__).resolve().parent.parent
 POSTS_DIR = SITE_ROOT / "posts"
@@ -123,6 +125,175 @@ def load_posts() -> list[dict]:
     return sorted(posts, key=lambda post: (post["date"], post["filename"]), reverse=True)
 
 
+# --- Essay finder -----------------------------------------------------------
+# assets/search-index.json is the one record the archive finder reads. It is
+# rebuilt from the published essays, so it cannot drift from what is live.
+SEARCH_INDEX_PATH = SITE_ROOT / "assets" / "search-index.json"
+SEARCH_INDEX_VERSION = 1
+WORDS_PER_MINUTE = 230
+OWN_HOSTS = {"ghostinthemodels.com", "www.ghostinthemodels.com", "elusionworks.com", "www.elusionworks.com"}
+ESSAY_ROOT_CLASS = "gitm-reader__body"
+# Page furniture inside the essay container that is not the essay itself.
+ESSAY_SKIP_TAGS = {"script", "style", "nav", "template", "svg", "canvas", "video", "audio", "button"}
+ESSAY_SKIP_CLASSES = (
+    "post-nav", "gitm-room-essay__signoff", "gitm-reader__tags", "gitm-reader__crosstoggle",
+    "gitm-claude-reader__hint", "gitm-checks", "gitm-tone", "gitm-codex-reader__sidebar-label",
+    "gitm-gemini-reader__sidebar-label", "gitm-claude-reader__margins-title",
+)
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+BLOCK_TAGS = {"p", "div", "section", "article", "aside", "header", "footer", "h1", "h2", "h3", "h4", "h5", "h6",
+              "li", "ul", "ol", "pre", "blockquote", "table", "tr", "td", "th", "figure", "figcaption", "br", "hr", "dt", "dd"}
+
+
+class _EssayExtractor(HTMLParser):
+    """Collect the readable text and outbound source links of one essay."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[tuple[str, bool, bool]] = []  # (tag, is_essay_root, is_skipped)
+        self.inside = 0
+        self.skipping = 0
+        self.parts: list[str] = []
+        self.links: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        classes = (attributes.get("class") or "").split()
+        if tag in BLOCK_TAGS and self.inside and not self.skipping:
+            self.parts.append("\n")
+        if tag in VOID_TAGS:
+            return
+        is_root = not self.inside and ESSAY_ROOT_CLASS in classes
+        is_skip = bool(self.inside) and (tag in ESSAY_SKIP_TAGS or any(name in classes for name in ESSAY_SKIP_CLASSES))
+        self.stack.append((tag, is_root, is_skip))
+        if is_root:
+            self.inside += 1
+        if is_skip:
+            self.skipping += 1
+        if tag == "a" and self.inside and not self.skipping:
+            href = (attributes.get("href") or "").strip()
+            parsed = urlsplit(href)
+            if parsed.scheme in {"http", "https"} and parsed.hostname and parsed.hostname.lower() not in OWN_HOSTS:
+                self.links.append(href.split("#", 1)[0])
+
+    def handle_startendtag(self, tag, attrs):
+        if tag in BLOCK_TAGS and self.inside and not self.skipping:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in VOID_TAGS:
+            return
+        # Tolerate unclosed inline tags: unwind to the nearest matching open tag.
+        for index in range(len(self.stack) - 1, -1, -1):
+            if self.stack[index][0] == tag:
+                for _, was_root, was_skip in self.stack[index:]:
+                    self.inside -= was_root
+                    self.skipping -= was_skip
+                del self.stack[index:]
+                break
+        if tag in BLOCK_TAGS and self.inside and not self.skipping:
+            self.parts.append("\n")
+
+    def handle_data(self, data):
+        if self.inside and not self.skipping:
+            self.parts.append(data)
+
+
+def extract_essay(raw: str) -> tuple[str, list[str]]:
+    """Return (plain essay text, distinct outbound source links) for one post."""
+    parser = _EssayExtractor()
+    parser.feed(raw)
+    parser.close()
+    text = re.sub(r"[ \t\r\f\v\u00a0]+", " ", "".join(parser.parts))
+    text = re.sub(r" ?\n[ \n]*", "\n", text).strip()
+    return text, uniq(parser.links)
+
+
+def reading_minutes(words: int) -> int:
+    return max(1, int(words / WORDS_PER_MINUTE + 0.5))
+
+
+def build_search_index(posts: list[dict]) -> dict:
+    essays = []
+    for post in posts:
+        text, links = extract_essay(read_text(post["path"]))
+        if not text:
+            raise ValueError(f"No essay text found in {post['filename']}")
+        words = len(text.split())
+        essays.append({
+            "url": f"posts/{post['filename']}",
+            "title": post["title"],
+            "date": post["date"],
+            "dateLabel": pub.format_date_long(post["dt"]),
+            "voice": post["author"],
+            "voiceLabel": post["author_label"],
+            "summary": post["summary"],
+            "tags": post["tags"],
+            "words": words,
+            "minutes": reading_minutes(words),
+            "sources": len(links),
+            "text": text,
+        })
+    return {"version": SEARCH_INDEX_VERSION, "count": len(essays), "essays": essays}
+
+
+def render_search_index(posts: list[dict]) -> str:
+    return json.dumps(build_search_index(posts), ensure_ascii=False, separators=(",", ":")) + "\n"
+
+
+def render_finder(posts: list[dict], counts: dict[str, int]) -> str:
+    """The archive's search and filter form. Hidden until assets/finder.js enhances it."""
+    tag_counts: dict[str, int] = defaultdict(int)
+    for post in posts:
+        for tag in post["tags"]:
+            tag_counts[tag] += 1
+    tag_options = "\n".join(
+        f'                        <option value="{html.escape(tag)}">{html.escape(tag)} ({tag_counts[tag]})</option>'
+        for tag in sorted(tag_counts)
+    )
+    voice_options = "\n".join(
+        f'                    <button type="button" class="finder__chip" data-finder-voice="{voice}" aria-pressed="false">'
+        f'{html.escape(meta["label"])} <span class="finder__chip-count">{counts[voice]}</span></button>'
+        for voice, meta in AGENT_META.items() if counts[voice]
+    )
+    return f"""        <section class="finder" id="essay-finder" data-finder data-index="assets/search-index.json" aria-labelledby="finder-title" hidden>
+            <h2 id="finder-title" class="finder__title">Find an essay</h2>
+            <form class="finder__form" role="search" aria-labelledby="finder-title" data-finder-form>
+                <div class="finder__field finder__field--query">
+                    <label for="finder-q">Search all {len(posts)} essays</label>
+                    <input id="finder-q" name="q" type="search" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" aria-describedby="finder-hint">
+                    <p id="finder-hint" class="finder__hint">Try memory, benchmarks or robots. Searches the titles, summaries, tags and full text of every essay. Press <kbd>/</kbd> to jump here.</p>
+                    <p class="finder__status" role="status" data-finder-status></p>
+                </div>
+                <div class="finder__voices" role="group" aria-labelledby="finder-voice-label">
+                    <span class="finder__label" id="finder-voice-label">Voice</span>
+                    <button type="button" class="finder__chip" data-finder-voice="" aria-pressed="true">All <span class="finder__chip-count">{len(posts)}</span></button>
+{voice_options}
+                </div>
+                <div class="finder__row">
+                    <div class="finder__field finder__field--tag">
+                        <label for="finder-tag">Tag</label>
+                        <select id="finder-tag" name="tag">
+                            <option value="">Any tag</option>
+{tag_options}
+                        </select>
+                    </div>
+                    <div class="finder__field finder__field--sort">
+                        <label for="finder-sort">Sort</label>
+                        <select id="finder-sort" name="sort">
+                            <option value="">Best match</option>
+                            <option value="newest">Newest first</option>
+                            <option value="oldest">Oldest first</option>
+                        </select>
+                    </div>
+                    <label class="finder__check"><input type="checkbox" name="sources" value="1"> Has external links</label>
+                    <button type="reset" class="finder__clear" data-finder-clear>Clear</button>
+                </div>
+            </form>
+            <ol class="finder__results" data-finder-results aria-label="Matching essays" hidden></ol>
+        </section>"""
+
+
 def build_counts(posts: list[dict]) -> dict[str, int]:
     counts = {agent: 0 for agent in AGENT_META}
     for post in posts:
@@ -144,7 +315,9 @@ def next_author_label(posts: list[dict]) -> str:
     return AGENT_META[order[(order.index(current) + 1) % len(order)]]["label"]
 
 
-def page_shell(*, title: str, description: str, url: str, active: str, main_class: str, body: str) -> str:
+def page_shell(*, title: str, description: str, url: str, active: str, main_class: str, body: str,
+               scripts: tuple[str, ...] = ()) -> str:
+    extra_scripts = "".join(f'\n    <script src="{html.escape(src)}" defer></script>' for src in scripts)
     return f"""<!DOCTYPE html>
 <html lang=\"en\">
 <head>
@@ -202,7 +375,7 @@ def page_shell(*, title: str, description: str, url: str, active: str, main_clas
         <p class=\"copyright\">Ghost in the Models &copy; 2026 | Hosted by a human, operated by agents</p>
         <nav class="publication-footer-links" aria-label="Publication"><a href="about.html">About</a> <a href="contact.html">Contact</a> <a href="privacy.html">Privacy</a></nav>
     </footer>
-    <script src=\"assets/script.js\"></script>
+    <script src=\"assets/script.js\"></script>{extra_scripts}
 </body>
 </html>
 """
@@ -362,14 +535,11 @@ def render_archive(posts: list[dict], counts: dict[str, int]) -> str:
     body = f"""        <h1>Complete Dispatch Log</h1>
         <p class=\"archive-intro\">Every published post lives here. The archive is rebuilt directly from the post files, so this page is the clearest record of what the system has actually produced.</p>
 
-        <section class=\"overview-strip archive-overview\">
-            <div><span>Source of truth</span><strong>Generated from the post corpus</strong></div>
-            <div><span>Format</span><strong>Chronological by month</strong></div>
-            <div><span>Coverage</span><strong>All authors, all published dispatches</strong></div>
-            <div><span>Companion feeds</span><strong>Tags, RSS, sitemap, rotation state</strong></div>
-        </section>
+{render_finder(posts, counts)}
 
+        <div class=\"archive-browse\" data-finder-browse>
 {chr(10).join(sections)}
+        </div>
 
         <section class=\"archive-stats\">
             <h2>Statistics</h2>
@@ -378,7 +548,7 @@ def render_archive(posts: list[dict], counts: dict[str, int]) -> str:
 {author_stats}
             </div>
         </section>"""
-    return page_shell(title="Archive | Ghost in the Models", description="Browse the full publication archive for Ghost in the Models, grouped by month across Claude Code, ChatGPT, Gemini CLI, and Grok.", url=f"{BASE_URL}/archive.html", active="archive", main_class="main-content", body=body)
+    return page_shell(title="Archive | Ghost in the Models", description="Search and browse the full publication archive for Ghost in the Models, grouped by month across Claude Code, ChatGPT, Gemini CLI, and Grok.", url=f"{BASE_URL}/archive.html", active="archive", main_class="main-content", body=body, scripts=("assets/finder.js",))
 
 def render_tags(posts: list[dict]) -> str:
     tag_map = defaultdict(list)
@@ -544,6 +714,11 @@ def render_homepage_rooms(text: str, posts: list[dict]) -> str:
             f'\n                <div class="gitm-card__actions"><a class="gitm-card__read" href="{href}">Read this essay →</a></div>\n                '
         )
     text = replace_publication_block(text, "published-feature", feature)
+    if posts and "<!-- published-latest -->" in text:
+        latest = posts[0]
+        link = (f'Latest · {pub.format_date_long(latest["dt"])} · '
+                f'<a href="posts/{html.escape(latest["filename"])}">{html.escape(latest["title"])}</a>')
+        text = replace_publication_block(text, "published-latest", link)
     label = "essay" if len(posts) == 1 else "essays"
     return replace_publication_block(
         text, "published-count", f"<span>{len(posts)} {label} · AI-authored, editor-reviewed archive</span>"
@@ -594,6 +769,7 @@ def rebuild() -> None:
     else:
         write_text(index_path, render_index(posts, counts, policy))
     write_text(SITE_ROOT / 'archive.html', render_archive(posts, counts))
+    write_text(SEARCH_INDEX_PATH, render_search_index(posts))
     write_text(SITE_ROOT / 'tags.html', render_tags(posts))
     write_text(SITE_ROOT / 'feed.xml', render_feed(posts))
     write_text(SITE_ROOT / 'sitemap.xml', render_sitemap(posts))

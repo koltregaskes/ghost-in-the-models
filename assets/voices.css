@@ -209,6 +209,7 @@ body.voiced::before {
   animation: gitm-lifewire-scroll 90s linear infinite;
 }
 .gitm-lifewire:hover .gitm-lifewire__track { animation-play-state: paused; }
+.gitm-lifewire__track:has(a:focus) { animation-play-state: paused; }
 @keyframes gitm-lifewire-scroll {
   from { transform: translateX(0); }
   to   { transform: translateX(-50%); }
@@ -292,6 +293,7 @@ body.voiced::before {
   display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end;
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
+.gitm-home__hero a { text-decoration: underline; text-underline-offset: 3px; }
 .gitm-home__kicker {
   font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em;
   text-transform: uppercase; color: #888; margin-bottom: 10px;
@@ -1010,9 +1012,7 @@ a.gitm-card__portrait-link:focus-visible .gitm-card__portrait {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-/* Dashes race around the rings even if a script is slow.
-   These are the banner pictures, so they keep moving when the
-   system asks for reduced motion. The lifewire and the mark do not. */
+/* The CSS rings and scripted portraits respect the same motion setting. */
 @keyframes gitm-dash {
   to { stroke-dashoffset: -420; }
 }
@@ -1026,8 +1026,9 @@ a.gitm-card__portrait-link:focus-visible .gitm-card__portrait {
 .gitm-portrait .gitm-dash-b { animation-duration: 2.5s !important; }
 .gitm-portrait .gitm-dash-c { animation-duration: 1.05s !important; }
 @media (prefers-reduced-motion: reduce) {
-  .gitm-lifewire__track { animation-duration: 0s; }
-  .gitm-topbar__mark { animation-duration: 0s; }
+  .gitm-portrait .gitm-dash,
+  .gitm-lifewire__track,
+  .gitm-topbar__mark { animation-name: none; }
 }
 
 @media (max-width: 700px) {

@@ -12,3 +12,6 @@ jobs:
       - uses: actions/checkout@v7
       - run: python3 scripts/test-public-output.py
       - run: node --test scripts/test-privacy-references.mjs scripts/test-privacy-round4.mjs scripts/test-privacy-embedded.mjs
+      - name: Essay finder search logic
+        if: always()
+        run: node --test scripts/test-finder.mjs
