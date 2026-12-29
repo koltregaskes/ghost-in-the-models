@@ -11,18 +11,254 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
+  pull-requests: read
 
 jobs:
   release-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
+      - name: Reject manual runs outside main
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "Manual runs can check the already-published main branch. Use a pull request for a candidate."
+          exit 1
+
       - name: Checkout PR head
         uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Fetch the reviewed PR check inventory parser
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-deps --target "$RUNNER_TEMP/gate-deps" PyYAML==6.0.3
+          curl --fail --silent --show-error --retry 3 \
+            https://raw.githubusercontent.com/koltregaskes/gametrackdaily/a258d441bdcc633a0dab3d6ddaf627e283ad2ed8/scripts/publish-via-gate.sh \
+            --output "$RUNNER_TEMP/publish-via-gate.sh"
+
+      - name: Require every applicable PR workflow on this commit
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_GATE_SOURCE: ${{ runner.temp }}/publish-via-gate.sh
+          PYTHONPATH: ${{ runner.temp }}/gate-deps
+          ALLOWED_PR_SKIPS: ${{ (vars.GITM_CHRONOLOGY != '1' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login == 'dependabot[bot]') && '.github/workflows/site-quality.yml#chronology' || '' }}
+        run: |
+          python3 - <<'PY'
+          # BEGIN PR_CHECK_GATE_PY
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+          import tempfile
+          import time
+
+
+          def api(endpoint, *params, paginate=False):
+              args = ["gh", "api", "--method", "GET"]
+              if paginate:
+                  args += ["--paginate", "--slurp"]
+              args += [endpoint]
+              for param in params:
+                  args += ["-f", param]
+              for attempt in range(3):
+                  try:
+                      return json.loads(subprocess.check_output(args, text=True, timeout=30))
+                  except (ValueError, subprocess.SubprocessError):
+                      if attempt == 2:
+                          raise
+                      time.sleep(3 * (attempt + 1))
+
+
+          def collect(routes, expected, pr, competing_prs):
+              head_repo = pr["head"]["repo"]["full_name"]
+              branch, head = pr["head"]["ref"], pr["head"]["sha"]
+              is_fork = head_repo != pr["base"]["repo"]["full_name"]
+              latest = {}
+              for page in api(f"{routes}/actions/runs", "event=pull_request",
+                              f"head_sha={head}", f"branch={branch}", "per_page=100", paginate=True):
+                  for run in page["workflow_runs"]:
+                      path = run["path"].split("@", 1)[0]
+                      if path not in expected or run["event"] != "pull_request":
+                          continue
+                      if run["head_sha"] != head or run["head_branch"] != branch or (
+                          run["head_repository"] or {}
+                      ).get("full_name") != head_repo:
+                          continue
+                      linked = {item["number"] for item in run.get("pull_requests", [])}
+                      if linked:
+                          if linked != {pr["number"]}:
+                              continue
+                      else:
+                          # GitHub omits pull_requests for fork runs. Require an unambiguous
+                          # source branch and a run created during this PR's lifetime.
+                          if not is_fork:
+                              continue
+                          started = run["created_at"]
+                          if started < pr["created_at"] or any(
+                              other["created_at"] <= started and (
+                                  not other["closed_at"] or started <= other["closed_at"]
+                              ) for other in competing_prs
+                          ):
+                              continue
+                      if path not in latest or run["id"] > latest[path]["id"]:
+                          latest[path] = run
+              return latest
+
+
+          def assess(expected, latest, jobs_by_run, allowed):
+              waiting = []
+              for path, names in expected.items():
+                  run = latest.get(path)
+                  if run is None:
+                      waiting.append(f"{path}: never started")
+                      continue
+                  url = run["html_url"]
+                  if run["status"] != "completed" or run["conclusion"] == "action_required":
+                      current = "awaiting approval" if run["conclusion"] == "action_required" else run["status"]
+                      waiting.append(f"{path}: {current}")
+                      continue
+                  jobs = jobs_by_run(run)
+                  if not jobs:
+                      raise ValueError(f"{path} concluded {run['conclusion']} without starting a job: {url}")
+                  if run["conclusion"] not in ("success", "skipped"):
+                      raise ValueError(f"{path} concluded {run['conclusion']}: {url}")
+                  missing = set(names)
+                  seen = set()
+                  for job in jobs:
+                      name = job["name"]
+                      if name in seen:
+                          raise ValueError(f"{path} reported duplicate job {name}: {url}")
+                      seen.add(name)
+                      missing.discard(name)
+                      if job["status"] != "completed":
+                          waiting.append(f"{path}: {name} {job['status']}")
+                      elif job["conclusion"] != "success" and not (
+                          job["conclusion"] == "skipped" and (path, name) in allowed
+                      ):
+                          raise ValueError(f"{path}: {name} concluded {job['conclusion']}: {url}")
+                  if missing:
+                      raise ValueError(f"{path} did not start all expected jobs ({', '.join(sorted(missing))}): {url}")
+                  if run["conclusion"] == "skipped" and any(
+                      job["conclusion"] != "skipped" or (path, job["name"]) not in allowed for job in jobs
+                  ):
+                      raise ValueError(f"{path} reported an unexplained skip: {url}")
+              return waiting
+
+
+          def inventory(routes, pr, event, allowed):
+              # Reuse the same reviewed workflow and matrix discovery that the bot publisher uses.
+              script = Path(os.environ["PUBLISH_GATE_SOURCE"]).read_text(encoding="utf-8")
+              parser = script.split("# BEGIN_DISCOVER_PY\n", 1)[1].split("\n# END_DISCOVER_PY", 1)[0]
+              files = [
+                  item for page in api(f"{routes}/pulls/{pr['number']}/files", "per_page=100", paginate=True)
+                  for item in page
+              ]
+              if not files or pr["changed_files"] != len(files):
+                  raise ValueError("GitHub did not return the complete pull request file list.")
+              with tempfile.TemporaryDirectory() as tmp:
+                  paths = Path(tmp) / "changed-files"
+                  paths.write_text("".join(f"{item['filename']}\n" for item in files), encoding="utf-8")
+                  env = dict(os.environ, GATE_WF_DIR=".github/workflows", GATE_REQUIRE_CHANGED_FILES="1",
+                             GATE_CHANGED_FILES_FILE=str(paths), GATE_BASE_BRANCH=pr["base"]["ref"],
+                             GATE_PR_EVENT_TYPE=event,
+                             GATE_ALLOWED_SKIP_WORKFLOW_JOBS=",".join(f"{p}#{j}" for p, j in sorted(allowed)))
+                  document = json.loads(subprocess.check_output([sys.executable, "-c", parser], env=env, text=True))
+              expected = {w["path"]: w["required_jobs"] for w in document["workflows"]}
+              del expected[".github/workflows/release-gate.yml"]
+              if not expected:
+                  raise ValueError("No sibling pull request checks were discovered.")
+              return expected
+
+
+          def main():
+              event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+              routes = f"repos/{os.environ['GITHUB_REPOSITORY']}"
+              pr_number = event["pull_request"]["number"]
+              head = event["pull_request"]["head"]["sha"]
+              if not re.fullmatch(r"[0-9a-f]{40}", head):
+                  raise ValueError("The pull request event did not identify an exact head SHA.")
+              if subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip() != head:
+                  raise ValueError("The checkout does not match the pull request event.")
+
+              allowed = {tuple(rule.split("#", 1)) for rule in os.environ.get("ALLOWED_PR_SKIPS", "").split(",") if rule}
+              pr = api(f"{routes}/pulls/{pr_number}")
+              base = event["pull_request"]["base"]["sha"]
+              if pr["state"] != "open" or pr["head"]["sha"] != head or pr["base"]["sha"] != base:
+                  raise ValueError("The pull request closed or moved since this workflow started.")
+              expected = inventory(routes, pr, event["action"], allowed)
+              # A healthy Windows shard has previously been queued for an hour.
+              deadline = time.monotonic() + 4500
+              checked = {}
+
+              def prs_for_head(pr, state):
+                  return [
+                      other for page in api(f"{routes}/pulls", f"state={state}",
+                                            f"head={pr['head']['label']}", "per_page=100", paginate=True)
+                      for other in page
+                  ]
+
+              def verify_target():
+                  current = api(f"{routes}/pulls/{pr_number}")
+                  if current["state"] != "open" or current["head"]["sha"] != head or current["base"]["sha"] != base:
+                      raise ValueError("The pull request closed or its head or base commit changed.")
+                  return current
+
+              def verify_unique(pr):
+                  if [other["number"] for other in prs_for_head(pr, "open")] != [pr_number]:
+                      raise ValueError("GitHub did not identify a single open pull request for this head branch.")
+
+              def jobs_by_run(run):
+                  key = (run["id"], run["run_attempt"])
+                  if key not in checked:
+                      pages = api(f"{routes}/actions/runs/{key[0]}/jobs",
+                                  "filter=all", "per_page=100", paginate=True)
+                      latest = {}
+                      seen = set()
+                      for page in pages:
+                          for job in page["jobs"]:
+                              name = job["name"]
+                              attempt = job["run_attempt"]
+                              if (name, attempt) in seen:
+                                  raise ValueError(f"{run['path']} reported duplicate job {name} in attempt {attempt}.")
+                              seen.add((name, attempt))
+                              if name not in latest or attempt > latest[name]["run_attempt"]:
+                                  latest[name] = job
+                      checked[key] = list(latest.values())
+                  return checked[key]
+
+              print(f"Waiting for {len(expected)} workflows on {head}: {', '.join(expected)}", flush=True)
+              verify_unique(pr)
+              while True:
+                  pr = verify_target()
+                  competing_prs = []
+                  if pr["head"]["repo"]["full_name"] != pr["base"]["repo"]["full_name"]:
+                      competing_prs = [p for p in prs_for_head(pr, "all") if p["number"] != pr_number]
+                  runs = collect(routes, expected, pr, competing_prs)
+                  waiting = assess(expected, runs, jobs_by_run, allowed)
+                  if not waiting:
+                      verify_unique(verify_target())
+                      print(f"All applicable PR checks passed on {head}.")
+                      return
+                  if time.monotonic() >= deadline:
+                      raise ValueError(f"Timed out waiting for {head}: {'; '.join(waiting)}")
+                  print("; ".join(waiting), flush=True)
+                  time.sleep(40)
+
+
+          if __name__ == "__main__":
+              try:
+                  main()
+              except (ValueError, OSError, KeyError, IndexError, subprocess.SubprocessError) as exc:
+                  sys.exit(f"Release gate refused the candidate. {exc}")
+          # END PR_CHECK_GATE_PY
+          PY
+
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -30,6 +266,8 @@ jobs:
         env:
           GITM_GOATCOUNTER: ${{ vars.GITM_GOATCOUNTER }}
         run: python3 scripts/build-public.py --output _site
+      - name: Check artifact closure and privacy hosts
+        run: python3 scripts/test-public-output.py --artifact _site
       - name: Serve preview artifact
         run: |
           cd _site

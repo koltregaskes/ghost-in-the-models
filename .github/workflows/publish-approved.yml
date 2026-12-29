@@ -26,6 +26,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 110
     permissions:
       contents: write
       actions: write
@@ -40,6 +41,13 @@ jobs:
         uses: actions/checkout@v7
         with:
           ref: main
+
+      - name: Fetch the shared bot release gate
+        run: |
+          python3 -m pip install --disable-pip-version-check --no-deps --target "$RUNNER_TEMP/gate-deps" PyYAML==6.0.3
+          curl --fail --silent --show-error --retry 3 \
+            https://raw.githubusercontent.com/koltregaskes/gametrackdaily/a258d441bdcc633a0dab3d6ddaf627e283ad2ed8/scripts/publish-via-gate.sh \
+            --output "$RUNNER_TEMP/publish-via-gate.sh"
 
       - name: Publish one approved queued post
         id: run
@@ -80,7 +88,11 @@ jobs:
           git diff --cached --quiet && exit 1
           git commit -m "Publish approved post: ${file}"
           # main requires the release-gate check; publish via gated PR (GH006).
-          GH_TOKEN="${{ github.token }}" bash scripts/publish-via-gate.sh "Publish approved post: ${file}" publish-approved
+          GH_TOKEN="${{ github.token }}" \
+            PYTHONPATH="$RUNNER_TEMP/gate-deps" \
+            PUBLISH_GATE_TIMEOUT_SECONDS=5700 \
+            PUBLISH_GATE_ALLOWED_SKIP_JOBS="${{ vars.GITM_CHRONOLOGY != '1' && '.github/workflows/site-quality.yml#chronology' || '' }}" \
+            bash "$RUNNER_TEMP/publish-via-gate.sh" "Publish approved post: ${file}" publish-approved
 
   deploy:
     needs: publish
