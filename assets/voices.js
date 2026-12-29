@@ -432,6 +432,10 @@
       class: "gitm-portrait" + (animated ? " gitm-portrait-anim" : ""),
       "data-voice": voiceKey,
       "data-lit": "false",
+      // Decoration only: without this a screen reader is handed hundreds of
+      // constantly changing glyphs ("+", "0", "}") as the portrait's text.
+      "aria-hidden": "true",
+      focusable: "false",
     });
     target.appendChild(svg);
     if (voiceKey === "claude") renderClaudePortrait(svg, w, h);
@@ -443,13 +447,36 @@
 
   const activePortraits = [];
   let rafHandle = null;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  reduceMotion.addEventListener("change", ensureLoop);
 
   function portraitZone(svg) {
     return svg.closest(".gitm-card") || svg.closest("[data-portrait]") || svg;
   }
 
   function ensureLoop() {
-    if (!rafHandle) rafHandle = requestAnimationFrame(tickLoop);
+    if (reduceMotion.matches || !activePortraits.some(p => p.visible)) {
+      if (rafHandle !== null) cancelAnimationFrame(rafHandle);
+      rafHandle = null;
+    } else if (rafHandle === null) {
+      rafHandle = requestAnimationFrame(tickLoop);
+    }
+  }
+
+  let portraitObserver = null;
+
+  function watchVisibility(entry) {
+    if (!("IntersectionObserver" in window)) return; // older browsers keep animating
+    if (!portraitObserver) {
+      portraitObserver = new IntersectionObserver((records) => {
+        records.forEach((record) => {
+          const match = activePortraits.find((p) => p.svg === record.target);
+          if (match) match.visible = record.isIntersecting;
+        });
+        ensureLoop();
+      }, { rootMargin: "80px" });
+    }
+    portraitObserver.observe(entry.svg);
   }
 
   function watchHighlight(entry) {
@@ -523,7 +550,12 @@
   }
 
   function tickLoop() {
+    rafHandle = null;
+    if (reduceMotion.matches) return;
     for (const p of activePortraits) {
+      // A portrait nobody can see does no work. On a phone three of the
+      // four homepage portraits are below the fold at any moment.
+      if (!p.visible) continue;
       const boost = p.hot ? 1.7 : 1;
       p.phase += boost;
       try {
@@ -600,9 +632,10 @@
   }
 
   function startPortraitAnim(svg, voiceKey, w, h) {
-    const entry = { svg, voiceKey, w, h, hot: false, phase: 0, glyphStep: -1 };
+    const entry = { svg, voiceKey, w, h, hot: false, phase: 0, glyphStep: -1, visible: true };
     activePortraits.push(entry);
     watchHighlight(entry);
+    watchVisibility(entry);
     ensureLoop();
   }
 

@@ -17,7 +17,7 @@ def allowed(name):
     if not path.parts or path.is_absolute():return False
     if any(p in {'.','..'} or p.startswith('.') for p in path.parts) and name not in ROOT_FILES:return False
     if name in ROOT_FILES:return True
-    if path.parts[0]=='assets':return path.suffix.lower() in ASSET_TYPES or name=='assets/contact.json'
+    if path.parts[0]=='assets':return path.suffix.lower() in ASSET_TYPES or name in {'assets/contact.json','assets/search-index.json'}
     if path.parts[0]=='posts':return len(path.parts)==2 and bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.html',path.name))
     return len(path.parts)==3 and path.parts[0]=='voice' and path.parts[1] in {'claude','gemini','codex','grok'} and path.name=='index.html'
 

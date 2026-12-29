@@ -1511,7 +1511,8 @@ h4 { font-size: var(--step-1); line-height: 1.1; }
   color: var(--text-soft);
   background: oklch(20% 0.035 280 / 0.6);
   border: 1px solid var(--line-soft);
-  transition: all 200ms ease;
+  /* Not "all": that also animated the focus outline in from zero width. */
+  transition: color 200ms ease, border-color 200ms ease, background-color 200ms ease, transform 200ms ease;
 }
 
 .tag:hover {
@@ -2060,4 +2061,273 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   min-width: 44px;
   min-height: 44px;
   font-size: 12px;
+}
+
+
+/* ── ESSAY FINDER (archive) ─────────────────────────────── */
+/* Search and filters over every published essay. The markup is
+   hidden until assets/finder.js runs, so readers without script
+   simply see the month-by-month list. */
+
+.finder {
+  scroll-margin-top: 9rem;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.finder[hidden],
+.finder__results[hidden],
+.archive-browse[hidden] {
+  display: none;
+}
+
+.finder__title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--step-1);
+}
+
+.finder__form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.finder__field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.finder__field label,
+.finder__label {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-soft);
+}
+
+.finder input[type="search"],
+.finder select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--text-mute);
+  border-radius: var(--radius-sm);
+  background: var(--void);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+/* The focus ring must be there on the first frame, also for readers who
+   ask for reduced motion (the global rule gives everything a 0.01ms
+   transition, which would otherwise start the ring at zero width). */
+.finder input,
+.finder select,
+.finder button {
+  transition: none;
+}
+
+.finder__hint {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.finder kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--text-mute);
+  border-radius: 6px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.finder__voices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.finder__label {
+  flex: 0 0 100%;
+}
+
+.finder__chip,
+.finder__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 1px solid var(--text-mute);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.finder__chip[aria-pressed="true"] {
+  border-color: var(--electric);
+  box-shadow: inset 0 0 0 1px var(--electric);
+  color: var(--electric);
+  font-weight: 600;
+}
+
+.finder__check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--electric);
+}
+
+.finder__chip-count {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.78rem;
+  color: var(--text-soft);
+}
+
+.finder__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.finder__clear {
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid var(--text-mute);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.finder__clear:hover {
+  border-color: var(--electric);
+  color: var(--electric);
+}
+
+.finder__status {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.finder__results {
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.finder__result {
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+
+.finder__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 6px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.8rem;
+  color: var(--text-soft);
+}
+
+.finder__result-title {
+  margin: 0 0 6px;
+  font-size: var(--step-1);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.finder__result-title a {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--text-mute);
+  text-underline-offset: 4px;
+}
+
+.finder__result-title a:hover {
+  color: var(--electric);
+}
+
+.finder__summary,
+.finder__snippet {
+  margin: 0 0 6px;
+  max-width: 75ch;
+  font-size: 0.98rem;
+  line-height: 1.6;
+  color: var(--text-soft);
+  overflow-wrap: anywhere;
+}
+
+.finder__snippet {
+  padding-left: 12px;
+  border-left: 2px solid var(--text-mute);
+  font-family: "Newsreader", Georgia, serif;
+}
+
+.finder mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--electric);
+  color: var(--void);
+}
+
+.finder__tags {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.finder__tags a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.78rem;
+  color: var(--text-soft);
+}
+
+.finder__tags a:hover {
+  border-color: var(--electric);
+  color: var(--electric);
+}
+
+@media (max-width: 760px) {
+  .finder {
+    padding: var(--space-3);
+  }
+  .finder__row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .finder__check,
+  .finder__clear {
+    justify-content: center;
+  }
 }

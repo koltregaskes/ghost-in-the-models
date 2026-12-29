@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test:routes": "node scripts/check-routes.mjs",
-    "audit:dependencies": "node scripts/check-dependencies.mjs"
+    "audit:dependencies": "node scripts/check-dependencies.mjs",
+    "test:finder": "node --test scripts/test-finder.mjs && node scripts/test-finder-browser.mjs",
+    "test:regressions": "node scripts/test-visitor-regressions.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.1",

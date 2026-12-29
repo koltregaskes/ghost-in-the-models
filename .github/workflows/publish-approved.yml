@@ -76,7 +76,7 @@ jobs:
           file="$(grep '^PUBLISHED ' /tmp/publish-log.txt | awk '{print $2}')"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- publish-queue posts index.html voice/grok/index.html archive.html tags.html feed.xml sitemap.xml .agents/rotation.json
+          git add -- publish-queue posts index.html voice/grok/index.html archive.html tags.html feed.xml sitemap.xml assets/search-index.json .agents/rotation.json
           git diff --cached --quiet && exit 1
           git commit -m "Publish approved post: ${file}"
           # main requires the release-gate check; publish via gated PR (GH006).
