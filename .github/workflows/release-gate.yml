@@ -18,8 +18,14 @@ permissions:
 jobs:
   release-gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 90
     steps:
+      - name: Reject manual runs outside main
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "Manual runs can check the already-published main branch. Use a pull request for a candidate."
+          exit 1
+
       - name: Checkout PR head
         uses: actions/checkout@v6
         with:
@@ -60,16 +66,24 @@ jobs:
               args += [endpoint]
               for param in params:
                   args += ["-f", param]
-              return json.loads(subprocess.check_output(args, text=True, timeout=35))
+              for attempt in range(3):
+                  try:
+                      return json.loads(subprocess.check_output(args, text=True, timeout=30))
+                  except (ValueError, subprocess.SubprocessError):
+                      if attempt == 2:
+                          raise
+                      time.sleep(3 * (attempt + 1))
 
 
-          def collect(routes, expected, head_repo, branch, head):
+          def collect(routes, expected, head_repo, branch, head, pr_number):
               latest = {}
               for page in api(f"{routes}/actions/runs", "event=pull_request",
                               f"head_sha={head}", f"branch={branch}", "per_page=100", paginate=True):
                   for run in page["workflow_runs"]:
                       path = run["path"].split("@", 1)[0]
-                      if path not in expected or run["event"] != "pull_request":
+                      if path not in expected or run["event"] != "pull_request" or not any(
+                          linked["number"] == pr_number for linked in run.get("pull_requests", [])
+                      ):
                           continue
                       if run["head_sha"] != head or run["head_branch"] != branch or (
                           run["head_repository"] or {}
@@ -88,8 +102,9 @@ jobs:
                       waiting.append(f"{path}: never started")
                       continue
                   url = run["html_url"]
-                  if run["status"] != "completed":
-                      waiting.append(f"{path}: {run['status']}")
+                  if run["status"] != "completed" or run["conclusion"] == "action_required":
+                      current = "awaiting approval" if run["conclusion"] == "action_required" else run["status"]
+                      waiting.append(f"{path}: {current}")
                       continue
                   jobs = jobs_by_run(run)
                   if not jobs:
@@ -160,7 +175,8 @@ jobs:
               if pr["state"] != "open" or pr["head"]["sha"] != head or pr["base"]["sha"] != base:
                   raise ValueError("The pull request closed or moved since this workflow started.")
               expected = inventory(routes, pr, event["action"], allowed)
-              deadline = time.monotonic() + 960
+              # A healthy Windows shard has previously been queued for an hour.
+              deadline = time.monotonic() + 4500
               checked = {}
 
               def jobs_by_run(run):
@@ -187,7 +203,8 @@ jobs:
                   pr = api(f"{routes}/pulls/{pr_number}")
                   if pr["state"] != "open" or pr["head"]["sha"] != head or pr["base"]["sha"] != base:
                       raise ValueError("The pull request closed or its head or base commit changed.")
-                  runs = collect(routes, expected, pr["head"]["repo"]["full_name"], pr["head"]["ref"], head)
+                  runs = collect(routes, expected, pr["head"]["repo"]["full_name"], pr["head"]["ref"],
+                                 head, pr_number)
                   waiting = assess(expected, runs, jobs_by_run, allowed)
                   if not waiting:
                       print(f"All applicable PR checks passed on {head}.")

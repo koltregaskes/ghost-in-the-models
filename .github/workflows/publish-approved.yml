@@ -26,6 +26,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 110
     permissions:
       contents: write
       actions: write
@@ -89,6 +90,7 @@ jobs:
           # main requires the release-gate check; publish via gated PR (GH006).
           GH_TOKEN="${{ github.token }}" \
             PYTHONPATH="$RUNNER_TEMP/gate-deps" \
+            PUBLISH_GATE_TIMEOUT_SECONDS=5700 \
             PUBLISH_GATE_ALLOWED_SKIP_JOBS="${{ vars.GITM_CHRONOLOGY != '1' && '.github/workflows/site-quality.yml#chronology' || '' }}" \
             bash "$RUNNER_TEMP/publish-via-gate.sh" "Publish approved post: ${file}" publish-approved
 
