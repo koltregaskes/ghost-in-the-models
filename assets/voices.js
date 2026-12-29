@@ -719,16 +719,19 @@
   }
 
   function bootLifewireToggle() {
-    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
     document.querySelectorAll(".gitm-lifewire").forEach(host => {
       const btn = host.querySelector(".gitm-lifewire__toggle");
       if (!btn) return;
       const setPaused = (paused) => {
         host.classList.toggle("is-paused", paused);
+        host.classList.toggle("is-playing", !paused);
         btn.setAttribute("aria-pressed", String(paused));
         btn.textContent = paused ? "Play" : "Pause";
       };
-      setPaused(Boolean(reduce));
+      setPaused(Boolean(reduce && reduce.matches));
+      // Turning reduced motion on while the page is open stops the ticker too.
+      if (reduce) reduce.addEventListener("change", (event) => { if (event.matches) setPaused(true); });
       btn.addEventListener("click", () => {
         setPaused(!host.classList.contains("is-paused"));
       });

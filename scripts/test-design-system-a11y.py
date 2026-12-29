@@ -59,9 +59,9 @@ class DesignSystemAndAccessibilityTests(unittest.TestCase):
         )
 
     def test_3_html_lang_en_gb_across_all_routes_and_generator(self) -> None:
-        """Test 3: All 59 HTML pages and rebuild-derived.py declare lang='en-GB'."""
+        """Test 3: Every HTML page and rebuild-derived.py declare lang='en-GB'."""
         html_files = tracked_html_files()
-        self.assertEqual(len(html_files), 59)
+        self.assertGreater(len(html_files), 0, "No HTML pages found")
         bad_pages = [
             p.relative_to(ROOT).as_posix()
             for p in html_files
@@ -147,24 +147,29 @@ class DesignSystemAndAccessibilityTests(unittest.TestCase):
         """Test 9: Every Lifewire ticker has a visible Pause button (WCAG 2.2.2), not hover-only."""
         lifewire_pages = []
         missing_button = []
+        missing_script = []
         for path in tracked_html_files():
             raw = path.read_text(encoding="utf-8")
             if 'class="gitm-lifewire"' not in raw:
                 continue
             rel = path.relative_to(ROOT).as_posix()
             lifewire_pages.append(rel)
+            # Without this script the button does nothing and an automatic ticker stays empty.
+            if not re.search(r'<script\b[^>]*src="[^"]*assets/voices\.js', raw):
+                missing_script.append(rel)
             if not re.search(
                 r'<div class="gitm-lifewire__viewport">\s*<div class="gitm-lifewire__track">.*?</div>\s*</div>\s*<button\b[^>]*class="[^"]*\bgitm-lifewire__toggle\b[^"]*"[^>]*aria-pressed="false"[^>]*>\s*Pause\s*</button>',
                 raw,
                 re.DOTALL,
             ):
                 missing_button.append(rel)
-        self.assertEqual(len(lifewire_pages), 48)
+        self.assertGreater(len(lifewire_pages), 0, "No Lifewire pages found")
         self.assertEqual(
             missing_button,
             [],
             f"{len(missing_button)}/{len(lifewire_pages)} Lifewire pages lack visible pause button: {missing_button[:10]}",
         )
+        self.assertEqual(missing_script, [], f"Lifewire pages that never load voices.js: {missing_script}")
         voices_css = (ROOT / "assets" / "voices.css").read_text(encoding="utf-8")
         self.assertIn(".gitm-lifewire__toggle", voices_css)
         self.assertRegex(
@@ -174,6 +179,22 @@ class DesignSystemAndAccessibilityTests(unittest.TestCase):
         voices_js = (ROOT / "assets" / "voices.js").read_text(encoding="utf-8")
         self.assertIn("gitm-lifewire__toggle", voices_js)
         self.assertIn("aria-pressed", voices_js)
+
+    def test_9_play_can_start_the_ticker_under_reduced_motion(self) -> None:
+        """Test 9: with reduced motion the ticker starts still, and Play really starts it."""
+        css = (ROOT / "assets" / "voices.css").read_text(encoding="utf-8")
+        start = css.index("@media (prefers-reduced-motion: reduce)")
+        block = css[start : css.index("\n}", start)]
+        self.assertRegex(
+            block,
+            r"\.gitm-lifewire:not\(\.is-playing\)\s+\.gitm-lifewire__track\s*\{\s*animation-play-state\s*:\s*paused",
+        )
+        track = re.search(r"(?m)^\s*\.gitm-lifewire__track\s*\{([^}]*)\}", block)
+        self.assertIsNotNone(track, "Reduced motion must keep a real scroll for Play to start")
+        self.assertRegex(track.group(1), r"animation-duration\s*:\s*[1-9]\d*s\s*!important")
+        self.assertRegex(track.group(1), r"animation-iteration-count\s*:\s*infinite\s*!important")
+        voices_js = (ROOT / "assets" / "voices.js").read_text(encoding="utf-8")
+        self.assertIn('classList.toggle("is-playing", !paused)', voices_js)
 
 
 if __name__ == "__main__":

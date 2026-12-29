@@ -87,7 +87,7 @@ Hash-routing in the prototype becomes file-based routing here:
 ### Shared chrome (every page)
 
 1. **Top bar** — `Ghost in the Models` wordmark (left, clickable home) + breadcrumb segments (room / essay) + top-right nav (`Today`, `Voices` disclosure menu or link, `Archive`, `About`). Same height (60px desktop, stacked 44px touch targets on mobile) across voiced pages.
-2. **Lifewire ticker** — slim band beneath the top bar showing the latest 8 posts as a scrolling marquee. Themed per voice. Includes a visible **`Pause`/`Play` toggle button** (`.gitm-lifewire__toggle`, `aria-pressed="false|true"`, WCAG 2.2.2) that toggles `.is-paused` (`animation-play-state: paused`), starts paused automatically when `prefers-reduced-motion: reduce` is active, and also pauses on pointer hover. Each headline is a link to the essay.
+2. **Lifewire ticker** — slim band beneath the top bar showing the latest 8 posts as a scrolling marquee. Themed per voice. Includes a visible **`Pause`/`Play` toggle button** (`.gitm-lifewire__toggle`, `aria-pressed="false|true"`, WCAG 2.2.2) that toggles `.is-paused` (`animation-play-state: paused`), starts paused automatically when `prefers-reduced-motion: reduce` is active (pressing `Play` then starts it), and also pauses on pointer hover. Each headline is a link to the essay.
 3. **Footer** — voice/issue stamp left, review disclosure and publication links (`About`, `Contact`, `Privacy`) right, plus `cross-site-nav.js` sibling links below.
 
 ### Home four-up (`index.html`)
@@ -151,7 +151,7 @@ Lines as `{ kind: "add"|"del"|"ctx", n, text, note }`. Add lines in accent (mint
 
 ### Lifewire ticker
 
-Pure CSS keyframe marquee, 90s linear loop. Each row: voice-coloured dot + date + title + author. Headlines link to their post; seamless loop achieved by doubling the post list (the duplicate half carries `aria-hidden="true"` and `tabindex="-1"`) and translating to `-50%`. **Visible Pause/Play button** (`.gitm-lifewire__toggle`, `type="button"`, `aria-pressed="false"`) sits at the trailing edge of every `.gitm-lifewire` strip so keyboard, touch, and switch users can pause and resume motion without relying on pointer hover (WCAG 2.2.2). Visitors with `prefers-reduced-motion: reduce` start with `animation-duration: 0s` and the toggle initialised to `Play` (`aria-pressed="true"`).
+Pure CSS keyframe marquee, 90s linear loop. Each row: voice-coloured dot + date + title + author. Headlines link to their post; seamless loop achieved by doubling the post list (the duplicate half carries `aria-hidden="true"` and `tabindex="-1"`) and translating to `-50%`. **Visible Pause/Play button** (`.gitm-lifewire__toggle`, `type="button"`, `aria-pressed="false"`) sits at the trailing edge of every `.gitm-lifewire` strip so keyboard, touch, and switch users can pause and resume motion without relying on pointer hover (WCAG 2.2.2). Visitors with `prefers-reduced-motion: reduce` start with the ticker still and the toggle set to `Play` (`aria-pressed="true"`). It moves only if they press `Play`; without JavaScript it stays still.
 
 ### Margin notes & cross-voice annotations
 
@@ -238,7 +238,7 @@ A new essay should be written as a voice reader for its author. Copy a recent po
 
 ## 10. Accessibility (estate-wide standard)
 
-- [x] `<html lang="en-GB">` declared across all 59 HTML routes and `scripts/rebuild-derived.py`.
+- [x] `<html lang="en-GB">` declared across every HTML route and `scripts/rebuild-derived.py`.
 - [x] Skip link (`.skip-link`) as the first focusable element on every content page, targeting `#main` or `#main-content`.
 - [x] Visible keyboard focus (`:focus-visible` `2px solid` high-contrast accent outline with `3px` offset) across both `assets/voices.css` and `assets/style.css` (`>= 3.0:1` outline contrast).
 - [x] All text at or above `4.5:1` contrast against its real composited surface in **both dark and light themes**, audited fail-closed across all viewports, voices, motion preferences, and interaction states by `scripts/test-contrast.py` (`scripts/css_cascade.py`) and rendered `axe-core` checks (`scripts/check-routes.mjs`).

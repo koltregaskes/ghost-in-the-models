@@ -1063,7 +1063,10 @@ a.gitm-card__portrait-link:focus-visible .gitm-card__portrait {
 .gitm-portrait .gitm-dash-b { animation-duration: 2.5s !important; }
 .gitm-portrait .gitm-dash-c { animation-duration: 1.05s !important; }
 @media (prefers-reduced-motion: reduce) {
-  .gitm-lifewire__track { animation-duration: 0s; }
+  /* Still until the reader presses Play. The site-wide reduced-motion reset would
+     otherwise shorten the scroll to nothing, so Play would do nothing. */
+  .gitm-lifewire__track { animation-duration: 90s !important; animation-iteration-count: infinite !important; }
+  .gitm-lifewire:not(.is-playing) .gitm-lifewire__track { animation-play-state: paused; }
   .gitm-topbar__mark { animation-duration: 0s; }
 }
 
