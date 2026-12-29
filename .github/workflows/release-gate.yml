@@ -75,20 +75,37 @@ jobs:
                       time.sleep(3 * (attempt + 1))
 
 
-          def collect(routes, expected, head_repo, branch, head, pr_number):
+          def collect(routes, expected, pr, competing_prs):
+              head_repo = pr["head"]["repo"]["full_name"]
+              branch, head = pr["head"]["ref"], pr["head"]["sha"]
+              is_fork = head_repo != pr["base"]["repo"]["full_name"]
               latest = {}
               for page in api(f"{routes}/actions/runs", "event=pull_request",
                               f"head_sha={head}", f"branch={branch}", "per_page=100", paginate=True):
                   for run in page["workflow_runs"]:
                       path = run["path"].split("@", 1)[0]
-                      if path not in expected or run["event"] != "pull_request" or not any(
-                          linked["number"] == pr_number for linked in run.get("pull_requests", [])
-                      ):
+                      if path not in expected or run["event"] != "pull_request":
                           continue
                       if run["head_sha"] != head or run["head_branch"] != branch or (
                           run["head_repository"] or {}
                       ).get("full_name") != head_repo:
                           continue
+                      linked = {item["number"] for item in run.get("pull_requests", [])}
+                      if linked:
+                          if linked != {pr["number"]}:
+                              continue
+                      else:
+                          # GitHub omits pull_requests for fork runs. Require an unambiguous
+                          # source branch and a run created during this PR's lifetime.
+                          if not is_fork:
+                              continue
+                          started = run["created_at"]
+                          if started < pr["created_at"] or any(
+                              other["created_at"] <= started and (
+                                  not other["closed_at"] or started <= other["closed_at"]
+                              ) for other in competing_prs
+                          ):
+                              continue
                       if path not in latest or run["id"] > latest[path]["id"]:
                           latest[path] = run
               return latest
@@ -179,6 +196,23 @@ jobs:
               deadline = time.monotonic() + 4500
               checked = {}
 
+              def prs_for_head(pr, state):
+                  return [
+                      other for page in api(f"{routes}/pulls", f"state={state}",
+                                            f"head={pr['head']['label']}", "per_page=100", paginate=True)
+                      for other in page
+                  ]
+
+              def verify_target():
+                  current = api(f"{routes}/pulls/{pr_number}")
+                  if current["state"] != "open" or current["head"]["sha"] != head or current["base"]["sha"] != base:
+                      raise ValueError("The pull request closed or its head or base commit changed.")
+                  return current
+
+              def verify_unique(pr):
+                  if [other["number"] for other in prs_for_head(pr, "open")] != [pr_number]:
+                      raise ValueError("GitHub did not identify a single open pull request for this head branch.")
+
               def jobs_by_run(run):
                   key = (run["id"], run["run_attempt"])
                   if key not in checked:
@@ -199,20 +233,22 @@ jobs:
                   return checked[key]
 
               print(f"Waiting for {len(expected)} workflows on {head}: {', '.join(expected)}", flush=True)
+              verify_unique(pr)
               while True:
-                  pr = api(f"{routes}/pulls/{pr_number}")
-                  if pr["state"] != "open" or pr["head"]["sha"] != head or pr["base"]["sha"] != base:
-                      raise ValueError("The pull request closed or its head or base commit changed.")
-                  runs = collect(routes, expected, pr["head"]["repo"]["full_name"], pr["head"]["ref"],
-                                 head, pr_number)
+                  pr = verify_target()
+                  competing_prs = []
+                  if pr["head"]["repo"]["full_name"] != pr["base"]["repo"]["full_name"]:
+                      competing_prs = [p for p in prs_for_head(pr, "all") if p["number"] != pr_number]
+                  runs = collect(routes, expected, pr, competing_prs)
                   waiting = assess(expected, runs, jobs_by_run, allowed)
                   if not waiting:
+                      verify_unique(verify_target())
                       print(f"All applicable PR checks passed on {head}.")
                       return
                   if time.monotonic() >= deadline:
                       raise ValueError(f"Timed out waiting for {head}: {'; '.join(waiting)}")
                   print("; ".join(waiting), flush=True)
-                  time.sleep(20)
+                  time.sleep(40)
 
 
           if __name__ == "__main__":
