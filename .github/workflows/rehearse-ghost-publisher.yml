@@ -1,0 +1,48 @@
+name: Rehearse the scheduled Ghost publisher on an audit branch
+on:
+  push:
+    branches: [audit/ghost-publisher-trigger-20261229]
+permissions:
+  contents: read
+jobs:
+  rehearse:
+    if: github.ref == 'refs/heads/audit/ghost-publisher-trigger-20261229'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: audit/ghost-publisher-target-20261229
+      - name: Run the bot route against its isolated target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH_GATE_ALLOWED_SKIP_JOBS: ${{ vars.GITM_CHRONOLOGY != '1' && '.github/workflows/site-quality.yml#chronology' || '' }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '26762b9d21e2b8f0c6bff3a4d7f5662f72f52f67'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          printf '%s\n' '{"rehearsal":"ghost-release-gate-20261229","published":false}' > ghost-gate-audit-fixture.json
+          git add -- ghost-gate-audit-fixture.json
+          git commit -m 'Rehearse an automated data update on an audit branch'
+          python3 -m pip install --disable-pip-version-check --no-deps --target "$RUNNER_TEMP/gate-deps" PyYAML==6.0.3
+          curl --fail --silent --show-error --retry 3 \
+            https://raw.githubusercontent.com/koltregaskes/gametrackdaily/a258d441bdcc633a0dab3d6ddaf627e283ad2ed8/scripts/publish-via-gate.sh \
+            --output "$RUNNER_TEMP/publish-via-gate.sh"
+          python3 - "$RUNNER_TEMP/publish-via-gate.sh" <<'PY'
+          from pathlib import Path
+          import sys
+          target = Path(sys.argv[1])
+          body = target.read_text(encoding="utf-8")
+          assert body.count('\nBASE_BRANCH="main"\n') == 1
+          body = body.replace('\nBASE_BRANCH="main"\n', '\nBASE_BRANCH="audit/ghost-publisher-target-20261229"\n')
+          target.write_text(body, encoding="utf-8")
+          PY
+          PYTHONPATH="$RUNNER_TEMP/gate-deps" bash "$RUNNER_TEMP/publish-via-gate.sh" \
+            "Rehearse an automated data update on an audit branch" ghost-gate-rehearsal-20261229
+          test "$(gh api "repos/${GITHUB_REPOSITORY}/contents/ghost-gate-audit-fixture.json" -X GET \
+            -f ref=audit/ghost-publisher-target-20261229 --jq .type)" = file
