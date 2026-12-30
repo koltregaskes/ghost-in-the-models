@@ -1,4 +1,5 @@
 import { insertAlertEvent, redact, withAlertClient, writeSummary } from "./record-alert.mjs";
+import { listScheduleEvidence } from "./schedule-runs.mjs";
 import { SCHEDULED_WORKFLOWS, assessSchedule } from "./watched-workflows.mjs";
 
 function detailLines() {
@@ -6,26 +7,6 @@ function detailLines() {
     `- Repository: ${process.env.GITHUB_REPOSITORY || ""}`,
     `- Checked at: ${new Date().toISOString()}`,
   ];
-}
-
-async function listMainRuns(repository, workflowFile, token) {
-  const url = new URL(
-    `https://api.github.com/repos/${repository}/actions/workflows/${workflowFile}/runs`,
-  );
-  url.searchParams.set("branch", "main");
-  url.searchParams.set("per_page", "30");
-  const headers = {
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "ghost-in-the-models-schedule-watch",
-  };
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(url, { headers });
-  if (!response.ok) {
-    throw new Error(`GitHub workflow runs request failed with HTTP ${response.status}`);
-  }
-  const body = await response.json();
-  return Array.isArray(body.workflow_runs) ? body.workflow_runs : [];
 }
 
 if (!process.env.ROOMS_OS_DATABASE_URL) {
@@ -63,7 +44,7 @@ if (Number.isNaN(now.getTime())) {
 try {
   const findings = [];
   for (const workflow of SCHEDULED_WORKFLOWS) {
-    const runs = await listMainRuns(repository, workflow.file, process.env.GITHUB_TOKEN || "");
+    const runs = await listScheduleEvidence(repository, workflow.file, process.env.GITHUB_TOKEN || "");
     findings.push(...assessSchedule({ workflow, runs, now }).map((finding) => ({
       ...finding,
       workflow,

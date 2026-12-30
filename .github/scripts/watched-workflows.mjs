@@ -52,11 +52,38 @@ export function hoursBetween(later, earlier) {
   return (later.getTime() - earlier.getTime()) / 36e5;
 }
 
+function runTime(run, fields) {
+  for (const field of fields) {
+    if (run[field]) return new Date(run[field]).getTime();
+  }
+  return 0;
+}
+
+function newestRun(runs, predicate, fields) {
+  let best = null;
+  let bestTime = Number.NEGATIVE_INFINITY;
+  for (const run of runs) {
+    if (!predicate(run)) continue;
+    const time = runTime(run, fields);
+    if (time >= bestTime) {
+      best = run;
+      bestTime = time;
+    }
+  }
+  return best;
+}
+
 export function assessSchedule({ workflow, runs, now }) {
-  const scheduled = runs.filter((run) => run.event === "schedule");
-  const successes = runs.filter((run) => run.conclusion === "success");
-  const lastSchedule = scheduled[0] || null;
-  const lastSuccess = successes[0] || null;
+  const lastSchedule = newestRun(
+    runs,
+    (run) => run.event === "schedule",
+    ["run_started_at", "created_at"],
+  );
+  const lastSuccess = newestRun(
+    runs,
+    (run) => run.conclusion === "success",
+    ["updated_at", "run_started_at", "created_at"],
+  );
   const findings = [];
 
   const scheduleAgeHours = lastSchedule

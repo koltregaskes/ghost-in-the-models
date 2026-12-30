@@ -16,6 +16,10 @@ parsing cannot replace this policy.
 
 GitHub Issues stay disabled. These workflows do not open or comment on an Issue.
 
+The schedule watch asks GitHub for the latest scheduled run and the latest
+successful run separately. A later burst of push or dispatch runs cannot hide a
+healthy schedule.
+
 Offline checks:
 
 ```sh

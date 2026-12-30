@@ -28,6 +28,7 @@ jobs:
           node --check .github/scripts/record-alert.mjs
           node --check .github/scripts/record-workflow-alert.mjs
           node --check .github/scripts/check-missed-schedules.mjs
+          node --check .github/scripts/schedule-runs.mjs
           node --check .github/scripts/watched-workflows.mjs
 
       - name: Run offline recorder tests
