@@ -1,0 +1,45 @@
+# Offline checks for the Rooms OS ledger recorder. Does not read secrets.
+name: Alert recorder tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Check recorder syntax
+        run: |
+          node --check .github/scripts/alert-connection-options.mjs
+          node --check .github/scripts/record-alert.mjs
+          node --check .github/scripts/record-workflow-alert.mjs
+          node --check .github/scripts/check-missed-schedules.mjs
+          node --check .github/scripts/watched-workflows.mjs
+
+      - name: Run offline recorder tests
+        run: node --test .github/scripts/record-workflow-alert.test.mjs .github/scripts/check-missed-schedules.test.mjs
+
+      - name: Fail closed when the database secret is absent
+        run: |
+          set +e
+          output=$(node .github/scripts/record-workflow-alert.mjs 2>&1)
+          status=$?
+          set -e
+          printf '%s\n' "$output"
+          test "$status" -eq 1
+          printf '%s\n' "$output" | grep -q 'NOT DELIVERED'
+          printf '%s\n' "$output" | grep -q 'ROOMS_OS_DATABASE_URL is not set'
